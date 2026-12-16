@@ -30,6 +30,7 @@ internal class ScreenModel(application: Application) : AndroidViewModel(applicat
 
     suspend fun compare(current: Int, previous: Int) = withContext(Dispatchers.IO) { store.compare(current, previous) }
     suspend fun trend(area: Int) = withContext(Dispatchers.IO) { store.trend(area) }
+    suspend fun summarize(scores: IntArray) = withContext(Dispatchers.IO) { store.summarize(scores) }
 
     fun clearError() { error = null }
 

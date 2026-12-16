@@ -4,7 +4,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,7 +13,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -24,72 +22,43 @@ internal fun Assessment(
     var scores by rememberSaveable { mutableStateOf(IntArray(areas.size)) }
     var note by rememberSaveable { mutableStateOf("") }
     var active by rememberSaveable { mutableIntStateOf(0) }
-    val complete = active == -1
+    if (active == -1) {
+        AssessmentResult(areas, scores, note, model, changeNote = {
+            note = it
+            model.clearError()
+        }, edit = { active = it }, save = {
+            model.addEntry(scores, note, saved)
+        })
+        return
+    }
 
-    Column(Modifier.fillMaxSize()) {
-        Page(Modifier.weight(1f)) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(back, Modifier.semantics { contentDescription = "Назад" }) {
-                        GlyphIcon(Glyph.Back)
-                    }
-                    Text("Новая оценка", style = MaterialTheme.typography.headlineMedium)
+    Page {
+        item { AssessmentHeader("Новая оценка", back) }
+        item { AssessmentWheel(areas, scores, active) { active = it } }
+        item {
+            val index = active
+            ScorePicker(areas[index], index, scores[index], areas.size,
+                previous = { active-- },
+                choose = { value ->
+                    val updated = scores.copyOf().also { it[index] = value }
+                    scores = updated
+                    model.clearError()
+                    // Если пользователь вернулся назад, продолжаем с ближайшей незаполненной сферы.
+                    active = (index + 1 until updated.size).firstOrNull { updated[it] == 0 }
+                        ?: updated.indexOfFirst { it == 0 }
                 }
-            }
-
-            item {
-                AssessmentWheel(areas, scores, active) { active = it }
-            }
-
-            item {
-                if (complete) {
-                    Row(
-                        Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text("Все сферы оценены", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        TextButton({ active = 0 }) { Text("Изменить") }
-                    }
-                } else {
-                    val index = active
-                    ScorePicker(areas[index], index, scores[index], areas.size,
-                        previous = { active-- },
-                        choose = { value ->
-                            val updated = scores.copyOf().also { it[index] = value }
-                            scores = updated
-                            model.clearError()
-                            // Если пользователь вернулся назад, продолжаем с ближайшей незаполненной сферы.
-                            active = (index + 1 until updated.size).firstOrNull { updated[it] == 0 }
-                                ?: updated.indexOfFirst { it == 0 }
-                        }
-                    )
-                }
-            }
-
-            if (complete) {
-                item {
-                    OutlinedTextField(
-                        value = note, onValueChange = { note = it; model.clearError() },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Заметка (необязательно)") },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
-                        minLines = 2, maxLines = 5, shape = ButtonShape
-                    )
-                }
-            }
+            )
         }
+    }
+}
 
-        if (complete) {
-            Surface(color = White, shadowElevation = 2.dp) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        InlineError(model.error)
-                        PrimaryAction("Сохранить оценку", { model.addEntry(scores, note, saved) }, enabled = !model.busy)
-                    }
-                }
-            }
+@Composable
+internal fun AssessmentHeader(title: String, back: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(back, Modifier.semantics { contentDescription = "Назад" }) {
+            GlyphIcon(Glyph.Back)
         }
+        Text(title, style = MaterialTheme.typography.headlineMedium)
     }
 }
 

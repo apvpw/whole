@@ -47,10 +47,13 @@ internal fun BalanceWheel(
     active: Int? = null,
     showScores: Boolean = false,
     dark: Boolean = true,
+    report: Boolean = false,
+    focus: List<Int> = emptyList(),
+    reveal: () -> Float = { 1f },
     description: String = "Колесо баланса",
     onAxis: ((Int) -> Unit)? = null
 ) {
-    val grid = if (dark) PanelGrid else Rule
+    val grid = if (dark) PanelGrid else if (report) Accent.copy(alpha = .21f) else Rule
     val line = if (dark) Mint else Accent
     val second = if (dark) CompareTone else FocusTone
     val labelColor = if (dark) PanelMuted else Muted
@@ -66,8 +69,8 @@ internal fun BalanceWheel(
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         WheelLabel(displayedLabels[0], active == 0, line, labelColor, Modifier, onAxis?.let { { it(0) } })
-        Box(Modifier.widthIn(max = 340.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            BoxWithConstraints(Modifier.widthIn(max = 312.dp).fillMaxWidth()) {
+        Box(Modifier.widthIn(max = if (report) 360.dp else 340.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.widthIn(max = if (report) 348.dp else 312.dp).fillMaxWidth()) {
                 val diameter = maxWidth
                 Canvas(
                     Modifier.fillMaxWidth().aspectRatio(1.16f)
@@ -83,7 +86,13 @@ internal fun BalanceWheel(
                             }
                         })
                 ) {
-                    val radius = size.minDimension * WheelRadius
+                    val radius = size.minDimension * if (report && size.width < 300.dp.toPx()) .33f else WheelRadius
+                    if (report) {
+                        val tint = line.copy(alpha = .045f)
+                        for (level in 10 downTo 2 step 2) {
+                            drawPath(octagon(List(AxisCount) { axisPoint(center, radius * level / 10, it) }), tint)
+                        }
+                    }
                     if (showScores && scores?.any { it == 0 } == true) {
                         values.forEachIndexed { index, value ->
                             val length = radius * value.value / 10
@@ -103,13 +112,22 @@ internal fun BalanceWheel(
                     }
 
                     if (scores != null) {
+                        val progress = reveal()
                         val points = values.mapIndexed { index, value ->
-                            axisPoint(center, radius * value.value / 10, index)
+                            val delay = if (report) index * .035f else 0f
+                            val growth = ((progress - delay) / (1 - delay)).coerceIn(0f, 1f)
+                            axisPoint(center, radius * value.value * growth / 10, index)
                         }
-                        drawPath(octagon(points), line.copy(alpha = 0.20f))
-                        drawPath(octagon(points), line, style = Stroke(2.dp.toPx()))
+                        drawPath(octagon(points), line.copy(alpha = if (report) .23f else .20f))
+                        drawPath(octagon(points), line, style = Stroke((if (report) 2.4.dp else 2.dp).toPx()))
                         points.forEachIndexed { index, point ->
-                            if (scores[index] > 0) drawCircle(line, (if (active == index) 4.dp else 2.6.dp).toPx(), point)
+                            if (scores[index] > 0 && progress > index * .035f) {
+                                val color = if (index in focus) second else line
+                                drawCircle(color, (if (active == index || index in focus) 4.dp else 2.6.dp).toPx(), point)
+                                if (index in focus && report) {
+                                    drawCircle(color, 6.dp.toPx(), point, style = Stroke(1.dp.toPx()))
+                                }
+                            }
                         }
                     }
                     if (comparison != null) {

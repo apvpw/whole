@@ -11,7 +11,7 @@
 namespace contour {
 namespace {
 
-enum class Action { Read, AddEntry, Compare, Trend, SaveGoal, ToggleGoal, RemoveGoal };
+enum class Action { Read, AddEntry, Compare, Trend, SaveGoal, ToggleGoal, RemoveGoal, Summarize };
 
 std::mutex storageMutex;
 
@@ -42,15 +42,20 @@ void jsonInt(std::ostream& out, int value) {
     out << value;
 }
 
-void jsonEntry(std::ostream& out, const Entry& entry) {
-    const auto result = analyze(entry.scores);
-    out << "{\"id\":" << entry.id << ",\"time\":" << entry.time;
-    out << ",\"average\":" << result.average << ",\"scores\":";
-    jsonArray(out, entry.scores, jsonInt);
+void jsonSummary(std::ostream& out, const Scores& scores) {
+    const auto result = analyze(scores);
+    out << "\"average\":" << result.average;
     out << ",\"low\":";
     jsonArray(out, result.low, jsonInt);
     out << ",\"high\":";
     jsonArray(out, result.high, jsonInt);
+}
+
+void jsonEntry(std::ostream& out, const Entry& entry) {
+    out << "{\"id\":" << entry.id << ",\"time\":" << entry.time << ",\"scores\":";
+    jsonArray(out, entry.scores, jsonInt);
+    out << ',';
+    jsonSummary(out, entry.scores);
     out << ",\"note\":";
     jsonText(out, entry.note);
     out << '}';
@@ -133,6 +138,15 @@ std::string trendResult(const Data& data, int area) {
 }
 
 std::string run(int directory, Action action, int a, int b, const Scores& scores, const std::string& text) {
+    if (action == Action::Summarize) {
+        if (!validScores(scores)) return error("scores");
+        std::ostringstream out;
+        out << '{';
+        jsonSummary(out, scores);
+        out << '}';
+        return out.str();
+    }
+
     const std::lock_guard<std::mutex> lock(storageMutex);
     Data data;
     if (!loadData(directory, data)) return error("read");
@@ -189,7 +203,7 @@ Java_com_apvpw_contour_NativeStore_request(
     using namespace contour;
     try {
         Scores scores{};
-        if (action == static_cast<int>(Action::AddEntry)) {
+        if (action == static_cast<int>(Action::AddEntry) || action == static_cast<int>(Action::Summarize)) {
             if (!input || env->GetArrayLength(input) != areaCount) return jsonBytes(env, error("scores"));
             std::array<jint, areaCount> values{};
             env->GetIntArrayRegion(input, 0, areaCount, values.data());

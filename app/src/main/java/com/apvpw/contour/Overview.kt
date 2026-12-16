@@ -16,18 +16,50 @@ import androidx.compose.ui.unit.sp
 internal fun Overview(data: Snapshot, start: () -> Unit, newGoal: ((Int) -> Unit)? = null) {
     val latest = data.entries.firstOrNull()
     Page {
-        item { PageTitle("Обзор") }
-        item { WheelPanel(data.areas, latest) }
-        item { PrimaryAction(if (latest == null) "Начать оценку" else "Новая оценка", start, Glyph.Plus) }
-        if (latest == null) {
-            item {
-                Sheet {
-                    SectionTitle("Первая оценка")
-                    Text("Поставьте от 1 до 10 каждой из восьми сфер. После сохранения здесь появятся ваш средний балл и рекомендации.",
-                        style = MaterialTheme.typography.bodyLarge, color = Muted)
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Whole", Modifier.weight(1f), color = Accent,
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                FilledTonalButton(start, Modifier.heightIn(min = 48.dp), shape = ButtonShape,
+                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp)) {
+                    GlyphIcon(Glyph.Plus, Accent, Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (latest == null) "Начать оценку" else "Новая оценка")
                 }
             }
-        } else {
+            HorizontalDivider(color = Rule, modifier = Modifier.padding(top = 8.dp))
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PageTitle("Колесо баланса")
+                Text(
+                    if (latest == null) "Восемь сфер по шкале от 1 до 10" else day(latest.time),
+                    color = Muted, style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(2.dp))
+                BalanceWheel(
+                    labels = data.areas.map { it.short },
+                    scores = latest?.scores,
+                    showScores = true,
+                    dark = false,
+                    report = true,
+                    focus = latest?.low.orEmpty(),
+                    description = if (latest == null) "Колесо пока без оценок" else "Колесо последней оценки"
+                )
+                Spacer(Modifier.height(2.dp))
+                if (latest != null) Readings(data.areas, latest)
+                else {
+                    HorizontalDivider(color = Rule)
+                    Text("После первой оценки здесь появится ваш результат.",
+                        Modifier.padding(vertical = 8.dp), color = Muted, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+        if (latest != null) {
             item { SectionTitle("Оценки по сферам") }
             item { AreaResults(data.areas, latest) }
             item { SectionTitle("На что обратить внимание") }
@@ -35,6 +67,35 @@ internal fun Overview(data: Snapshot, start: () -> Unit, newGoal: ((Int) -> Unit
             if (latest.note.isNotBlank()) item { EntryNote(latest.note) }
         }
     }
+}
+
+@Composable
+private fun Readings(areas: List<Area>, entry: Entry) {
+    val low = entry.low.firstOrNull()
+    HorizontalDivider(color = Rule)
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Средний балл", color = Muted, style = MaterialTheme.typography.labelLarge)
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(score(entry.average), color = Accent, fontSize = 32.sp, lineHeight = 38.sp,
+                    fontWeight = FontWeight.SemiBold)
+                Text("из 10", Modifier.padding(bottom = 5.dp), color = Muted, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(if (low == null) "Баллы по сферам" else "Ниже всего", color = Muted,
+                style = MaterialTheme.typography.labelLarge)
+            Text(
+                if (low == null) "Все равны" else entry.low.joinToString(", ") { areas[it].short },
+                style = MaterialTheme.typography.titleMedium, color = if (low == null) Ink else FocusTone
+            )
+        }
+    }
+    HorizontalDivider(color = Rule)
 }
 
 @Composable
