@@ -3,6 +3,7 @@ package com.apvpw.contour
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -11,11 +12,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -42,6 +45,7 @@ internal fun BalanceWheel(
     scores: List<Int>? = null,
     comparison: List<Int>? = null,
     active: Int? = null,
+    showScores: Boolean = false,
     dark: Boolean = true,
     description: String = "Колесо баланса",
     onAxis: ((Int) -> Unit)? = null
@@ -55,8 +59,13 @@ internal fun BalanceWheel(
         animateFloatAsState((scores?.get(index) ?: 0).toFloat(), tween(320), label = "Ось")
     }
 
+    val displayedLabels = labels.mapIndexed { index, name ->
+        val score = scores?.get(index)
+        if (showScores && score != null && score > 0) "$name $score" else name
+    }
+
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(labels[0], style = MaterialTheme.typography.labelMedium, color = if (active == 0) line else labelColor)
+        WheelLabel(displayedLabels[0], active == 0, line, labelColor, Modifier, onAxis?.let { { it(0) } })
         Box(Modifier.widthIn(max = 340.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
             BoxWithConstraints(Modifier.widthIn(max = 312.dp).fillMaxWidth()) {
                 val diameter = maxWidth
@@ -75,6 +84,15 @@ internal fun BalanceWheel(
                         })
                 ) {
                     val radius = size.minDimension * WheelRadius
+                    if (showScores && scores?.any { it == 0 } == true) {
+                        values.forEachIndexed { index, value ->
+                            val length = radius * value.value / 10
+                            if (length > 0) {
+                                drawArc(line.copy(alpha = .22f), index * 45f - 104f, 28f, useCenter = true,
+                                    topLeft = center - Offset(length, length), size = Size(length * 2, length * 2))
+                            }
+                        }
+                    }
                     for (level in 2..10 step 2) {
                         val points = List(AxisCount) { axisPoint(center, radius * level / 10, it) }
                         drawPath(octagon(points), grid, style = Stroke(1.dp.toPx()))
@@ -102,20 +120,25 @@ internal fun BalanceWheel(
                     }
                 }
                 val offset = diameter / 5.4f
-                WheelLabel(labels[7], active == 7, line, labelColor, Modifier.align(Alignment.TopStart).offset(y = offset / 3))
-                WheelLabel(labels[1], active == 1, line, labelColor, Modifier.align(Alignment.TopEnd).offset(y = offset / 3))
-                WheelLabel(labels[6], active == 6, line, labelColor, Modifier.align(Alignment.CenterStart))
-                WheelLabel(labels[2], active == 2, line, labelColor, Modifier.align(Alignment.CenterEnd))
-                WheelLabel(labels[5], active == 5, line, labelColor, Modifier.align(Alignment.BottomStart).offset(y = -offset / 3))
-                WheelLabel(labels[3], active == 3, line, labelColor, Modifier.align(Alignment.BottomEnd).offset(y = -offset / 3))
+                WheelLabel(displayedLabels[7], active == 7, line, labelColor, Modifier.align(Alignment.TopStart).offset(y = offset / 3), onAxis?.let { { it(7) } })
+                WheelLabel(displayedLabels[1], active == 1, line, labelColor, Modifier.align(Alignment.TopEnd).offset(y = offset / 3), onAxis?.let { { it(1) } })
+                WheelLabel(displayedLabels[6], active == 6, line, labelColor, Modifier.align(Alignment.CenterStart), onAxis?.let { { it(6) } })
+                WheelLabel(displayedLabels[2], active == 2, line, labelColor, Modifier.align(Alignment.CenterEnd), onAxis?.let { { it(2) } })
+                WheelLabel(displayedLabels[5], active == 5, line, labelColor, Modifier.align(Alignment.BottomStart).offset(y = -offset / 3), onAxis?.let { { it(5) } })
+                WheelLabel(displayedLabels[3], active == 3, line, labelColor, Modifier.align(Alignment.BottomEnd).offset(y = -offset / 3), onAxis?.let { { it(3) } })
             }
         }
-        Text(labels[4], style = MaterialTheme.typography.labelMedium, color = if (active == 4) line else labelColor)
+        WheelLabel(displayedLabels[4], active == 4, line, labelColor, Modifier, onAxis?.let { { it(4) } })
     }
 }
 
 @Composable
-private fun WheelLabel(text: String, active: Boolean, line: Color, muted: Color, modifier: Modifier) {
-    Text(text, modifier.widthIn(max = 78.dp), style = MaterialTheme.typography.labelMedium,
-        color = if (active) line else muted, textAlign = TextAlign.Center)
+private fun WheelLabel(
+    text: String, active: Boolean, line: Color, muted: Color, modifier: Modifier, onClick: (() -> Unit)?
+) {
+    Text(
+        text, modifier.widthIn(max = 78.dp)
+            .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)),
+        style = MaterialTheme.typography.labelMedium, color = if (active) line else muted, textAlign = TextAlign.Center
+    )
 }

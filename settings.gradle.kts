@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Contour"
+rootProject.name = "Whole"
 include(":app")

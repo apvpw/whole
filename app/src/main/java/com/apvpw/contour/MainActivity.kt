@@ -61,7 +61,7 @@ private fun ContourApp(model: ScreenModel = viewModel()) {
         Box(Modifier.safeDrawingPadding().imePadding()) {
             if (snapshot == null) {
                 Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PageTitle("Контур")
+                    PageTitle("Whole")
                     InlineError(model.error)
                     if (model.busy) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                     else PrimaryAction("Повторить", model::refresh)
