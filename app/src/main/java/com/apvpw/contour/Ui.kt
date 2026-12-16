@@ -29,7 +29,8 @@ import java.util.Locale
 internal val Russian = Locale.forLanguageTag("ru-RU")
 private fun timeFormat(pattern: String) = DateTimeFormatter.ofPattern(pattern, Russian).withZone(ZoneId.systemDefault())
 internal fun day(time: Long) = timeFormat("d MMMM yyyy").format(Instant.ofEpochMilli(time))
-internal fun moment(time: Long) = timeFormat("d MMMM yyyy, HH:mm").format(Instant.ofEpochMilli(time))
+internal fun moment(time: Long) = timeFormat("d MMMM yyyy, HH:mm:ss").format(Instant.ofEpochMilli(time))
+internal fun clock(time: Long) = timeFormat("HH:mm:ss").format(Instant.ofEpochMilli(time))
 internal fun shortDay(time: Long) = timeFormat("dd.MM.yy").format(Instant.ofEpochMilli(time))
 internal fun score(value: Double) = String.format(Russian, "%.1f", value)
 internal fun delta(value: Double, decimal: Boolean) = when {
@@ -95,9 +96,10 @@ internal fun GlyphIcon(glyph: Glyph, color: Color = Accent, modifier: Modifier =
 
 @Composable
 internal fun Page(modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val gutter = if (maxWidth < 360.dp) 16.dp else 20.dp
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = gutter, end = gutter, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
     }
 }

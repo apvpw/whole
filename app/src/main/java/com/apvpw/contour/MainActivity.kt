@@ -6,11 +6,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -36,9 +36,11 @@ private enum class Route { Home, Assessment, Entry, Compare, GoalEditor }
 @Composable
 private fun ContourApp(model: ScreenModel = viewModel()) {
     val snapshot = model.snapshot
+    val tabs = rememberSaveableStateHolder()
     var tab by rememberSaveable { mutableStateOf(Tab.Overview) }
     var route by rememberSaveable { mutableStateOf(Route.Home) }
     var entryId by rememberSaveable { mutableIntStateOf(0) }
+    var completedGoals by rememberSaveable { mutableStateOf(false) }
     var goalId by rememberSaveable { mutableIntStateOf(0) }
     var suggestedArea by rememberSaveable { mutableIntStateOf(-1) }
     val newGoal: (Int) -> Unit = { area ->
@@ -77,23 +79,27 @@ private fun ContourApp(model: ScreenModel = viewModel()) {
                     val goal = snapshot.activeGoals.firstOrNull { it.id == goalId }
                         ?: snapshot.doneGoals.firstOrNull { it.id == goalId }
                     GoalEditor(snapshot.areas, goal, suggestedArea, model, close) {
+                        if (goal == null) completedGoals = false
                         tab = Tab.Goals
                         close()
                     }
                 }
                 Route.Home -> TabLayout(tab, onTab = { model.clearError(); tab = it }) {
-                    when (tab) {
-                        Tab.Overview -> Overview(snapshot, start, newGoal)
-                        Tab.Goals -> Goals(snapshot, model, add = { newGoal(-1) }, edit = { goal ->
-                            model.clearError()
-                            goalId = goal.id
-                            suggestedArea = goal.area
-                            route = Route.GoalEditor
-                        })
-                        Tab.History -> History(snapshot, model, start, open = {
-                            entryId = it
-                            route = Route.Entry
-                        }, compare = { route = Route.Compare })
+                    tabs.SaveableStateProvider(tab.name) {
+                        when (tab) {
+                            Tab.Overview -> Overview(snapshot, start, newGoal)
+                            Tab.Goals -> Goals(snapshot, model, completedGoals, { completedGoals = it },
+                                add = { newGoal(-1) }, edit = { goal ->
+                                model.clearError()
+                                goalId = goal.id
+                                suggestedArea = goal.area
+                                route = Route.GoalEditor
+                            })
+                            Tab.History -> History(snapshot, model, start, open = {
+                                entryId = it
+                                route = Route.Entry
+                            }, compare = { route = Route.Compare })
+                        }
                     }
                 }
             }
@@ -119,7 +125,7 @@ private fun TabLayout(selected: Tab, onTab: (Tab) -> Unit, content: @Composable 
             Column {
                 Box(Modifier.weight(1f)) { content() }
                 HorizontalDivider(color = Rule)
-                NavigationBar(containerColor = White, windowInsets = WindowInsets(0), modifier = Modifier.height(66.dp)) {
+                NavigationBar(containerColor = White, windowInsets = WindowInsets(0), modifier = Modifier.heightIn(min = 66.dp)) {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(tab == selected, { onTab(tab) },
                             icon = { GlyphIcon(tab.glyph, if (tab == selected) Accent else Muted) },

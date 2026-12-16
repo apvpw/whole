@@ -82,9 +82,12 @@ internal fun TrendChart(points: List<TrendPoint>, average: Boolean) {
         }
     }
     if (points.size > 1) {
+        val firstDay = shortDay(points.first().time)
+        val lastDay = shortDay(points.last().time)
+        val sameDay = firstDay == lastDay
         Row(Modifier.fillMaxWidth().padding(start = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(shortDay(points.first().time), color = Muted, style = MaterialTheme.typography.labelMedium)
-            Text(shortDay(points.last().time), color = Muted, style = MaterialTheme.typography.labelMedium)
+            Text(if (sameDay) clock(points.first().time) else firstDay, color = Muted, style = MaterialTheme.typography.labelMedium)
+            Text(if (sameDay) clock(points.last().time) else lastDay, color = Muted, style = MaterialTheme.typography.labelMedium)
         }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

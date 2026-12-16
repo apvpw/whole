@@ -91,7 +91,7 @@ private fun EntryRow(entry: Entry, open: () -> Unit) {
         }
         Column(Modifier.weight(1f)) {
             Text(day(entry.time), style = MaterialTheme.typography.titleMedium)
-            val time = moment(entry.time).substringAfterLast(", ")
+            val time = clock(entry.time)
             Text(if (entry.note.isBlank()) time else "$time  /  Есть заметка",
                 style = MaterialTheme.typography.bodyMedium, color = Muted)
         }

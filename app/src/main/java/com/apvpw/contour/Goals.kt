@@ -17,8 +17,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun Goals(data: Snapshot, model: ScreenModel, add: () -> Unit, edit: (Goal) -> Unit) {
-    var completed by rememberSaveable { mutableStateOf(false) }
+internal fun Goals(
+    data: Snapshot, model: ScreenModel, completed: Boolean, showCompleted: (Boolean) -> Unit,
+    add: () -> Unit, edit: (Goal) -> Unit
+) {
     var removing by rememberSaveable { mutableIntStateOf(0) }
     val goals = if (completed) data.doneGoals else data.activeGoals
     val toRemove = goals.firstOrNull { it.id == removing }
@@ -32,11 +34,11 @@ internal fun Goals(data: Snapshot, model: ScreenModel, add: () -> Unit, edit: (G
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 GoalFilter("В работе", !completed, Modifier.weight(1f)) {
-                    completed = false
+                    showCompleted(false)
                     model.clearError()
                 }
                 GoalFilter("Завершённые", completed, Modifier.weight(1f)) {
-                    completed = true
+                    showCompleted(true)
                     model.clearError()
                 }
             }

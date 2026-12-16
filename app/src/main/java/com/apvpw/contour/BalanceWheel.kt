@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.*
 
 private const val AxisCount = 8
-private const val WheelRadius = 0.40f
+private const val WheelRadius = 0.37f
 
 private fun axisPoint(center: Offset, radius: Float, axis: Int): Offset {
     val angle = (axis - 2) * PI / 4
@@ -57,7 +57,7 @@ internal fun BalanceWheel(
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(labels[0], style = MaterialTheme.typography.labelMedium, color = if (active == 0) line else labelColor)
-        Box(Modifier.fillMaxWidth().widthIn(max = 340.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.widthIn(max = 340.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
             BoxWithConstraints(Modifier.widthIn(max = 312.dp).fillMaxWidth()) {
                 val diameter = maxWidth
                 Canvas(

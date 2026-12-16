@@ -36,7 +36,7 @@ internal fun Assessment(
                     Text("10 — высоко", color = Muted, style = MaterialTheme.typography.labelMedium)
                 }
                 for (first in listOf(1, 6)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         for (value in first until first + 5) {
                             val selected = scores[active] == value
                             Box(
