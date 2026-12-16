@@ -25,15 +25,27 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class Tab(val label: String, val glyph: Glyph) {
+    Overview("Обзор", Glyph.Wheel),
+    History("История", Glyph.History)
+}
+
+private enum class Route { Home, Assessment, Entry, Compare }
+
 @Composable
 private fun ContourApp(model: ScreenModel = viewModel()) {
     val snapshot = model.snapshot
-    var assessment by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(Tab.Overview) }
+    var route by rememberSaveable { mutableStateOf(Route.Home) }
+    var entryId by rememberSaveable { mutableIntStateOf(0) }
     val close = {
         model.clearError()
-        assessment = false
+        route = Route.Home
     }
-    BackHandler(assessment, close)
+    val start = { route = Route.Assessment }
+    BackHandler(route != Route.Home || tab != Tab.Overview) {
+        if (route != Route.Home) close() else tab = Tab.Overview
+    }
     Surface(Modifier.fillMaxSize(), color = Paper) {
         Box(Modifier.safeDrawingPadding().imePadding()) {
             if (snapshot == null) {
@@ -43,10 +55,54 @@ private fun ContourApp(model: ScreenModel = viewModel()) {
                     if (model.busy) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                     else PrimaryAction("Повторить", model::refresh)
                 }
-            } else if (assessment) {
-                Assessment(snapshot.areas, model, close, close)
-            } else {
-                Overview(snapshot, start = { assessment = true })
+            } else when (route) {
+                Route.Assessment -> Assessment(snapshot.areas, model, close) {
+                    tab = Tab.Overview
+                    close()
+                }
+                Route.Entry -> snapshot.entries.firstOrNull { it.id == entryId }?.let {
+                    EntryDetails(it, snapshot.areas, close)
+                }
+                Route.Compare -> CompareHistory(snapshot, model, close)
+                Route.Home -> TabLayout(tab, onTab = { tab = it }) {
+                    when (tab) {
+                        Tab.Overview -> Overview(snapshot, start = start)
+                        Tab.History -> History(snapshot, model, start, open = {
+                            entryId = it
+                            route = Route.Entry
+                        }, compare = { route = Route.Compare })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabLayout(selected: Tab, onTab: (Tab) -> Unit, content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= 680.dp) {
+            Row {
+                NavigationRail(containerColor = White, windowInsets = WindowInsets(0)) {
+                    Spacer(Modifier.height(12.dp))
+                    Tab.entries.forEach { tab ->
+                        NavigationRailItem(tab == selected, { onTab(tab) },
+                            icon = { GlyphIcon(tab.glyph) }, label = { Text(tab.label) })
+                    }
+                }
+                Box(Modifier.weight(1f)) { content() }
+            }
+        } else {
+            Column {
+                Box(Modifier.weight(1f)) { content() }
+                HorizontalDivider(color = Rule)
+                NavigationBar(containerColor = White, windowInsets = WindowInsets(0), modifier = Modifier.height(66.dp)) {
+                    Tab.entries.forEach { tab ->
+                        NavigationBarItem(tab == selected, { onTab(tab) },
+                            icon = { GlyphIcon(tab.glyph, if (tab == selected) Accent else Muted) },
+                            label = { Text(tab.label) })
+                    }
+                }
             }
         }
     }
