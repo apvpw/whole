@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -15,87 +16,107 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun Overview(data: Snapshot, start: () -> Unit, newGoal: ((Int) -> Unit)? = null) {
     val latest = data.entries.firstOrNull()
+    var selected by rememberSaveable { mutableIntStateOf(-1) }
+    var showNote by rememberSaveable { mutableStateOf(false) }
     Page {
         item {
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Whole", Modifier.weight(1f), color = Accent,
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Whole", color = Accent, style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold)
+                    if (latest != null) Text(day(latest.time), color = Muted, style = MaterialTheme.typography.bodyMedium)
+                }
                 FilledTonalButton(start, Modifier.heightIn(min = 48.dp), shape = ButtonShape,
-                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp)) {
-                    GlyphIcon(Glyph.Plus, Accent, Modifier.size(17.dp))
-                    Spacer(Modifier.width(6.dp))
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)) {
+                    GlyphIcon(Glyph.Plus, Accent, Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(if (latest == null) "Начать оценку" else "Новая оценка")
                 }
             }
-            HorizontalDivider(color = Rule, modifier = Modifier.padding(top = 8.dp))
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PageTitle("Колесо баланса")
-                Text(
-                    if (latest == null) "Восемь сфер по шкале от 1 до 10" else day(latest.time),
-                    color = Muted, style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(Modifier.height(2.dp))
-                BalanceWheel(
-                    labels = data.areas.map { it.short },
-                    scores = latest?.scores,
-                    showScores = true,
-                    dark = false,
-                    report = true,
-                    focus = latest?.low.orEmpty(),
-                    description = if (latest == null) "Колесо пока без оценок" else "Колесо последней оценки"
-                )
-                Spacer(Modifier.height(2.dp))
-                if (latest != null) Readings(data.areas, latest)
-                else {
-                    HorizontalDivider(color = Rule)
-                    Text("После первой оценки здесь появится ваш результат.",
-                        Modifier.padding(vertical = 8.dp), color = Muted, style = MaterialTheme.typography.bodyLarge)
+            Column(
+                Modifier.fillMaxWidth().background(White, PanelShape).padding(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (latest != null) BalanceReadout(latest.average, latest.previous?.average)
+                else Text("Колесо баланса", Modifier.align(Alignment.Start), style = MaterialTheme.typography.titleLarge)
+
+                Box(Modifier.widthIn(max = 242.dp).fillMaxWidth()) {
+                    BalanceWheel(
+                        labels = data.areas.map { it.short },
+                        scores = latest?.scores,
+                        showLabels = false, dark = false, report = true,
+                        focus = latest?.low.orEmpty(),
+                        description = if (latest == null) "Колесо пока без оценок" else "Колесо по восьми сферам",
+                        onAxis = if (latest == null) null else { index -> selected = index }
+                    )
                 }
             }
         }
         if (latest != null) {
-            item { SectionTitle("Оценки по сферам") }
-            item { AreaResults(data.areas, latest) }
-            item { SectionTitle("На что обратить внимание") }
-            item { Advice(data.areas, latest, newGoal) }
-            if (latest.note.isNotBlank()) item { EntryNote(latest.note) }
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Сферы", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    val low = latest.low.firstOrNull()
+                    if (low != null) TextButton({ selected = low }) { Text("Совет") }
+                }
+                ScoreGrid(data.areas, latest.scores, latest.low) { selected = it }
+            }
+            if (latest.note.isNotBlank()) {
+                item {
+                    TextButton({ showNote = true }) {
+                        GlyphIcon(Glyph.Note, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Заметка")
+                    }
+                }
+            }
         }
+    }
+
+    val index = selected
+    if (latest != null && index in data.areas.indices) {
+        SphereDetails(
+            data.areas[index], latest.scores[index], latest.previous?.changes?.get(index),
+            onClose = { selected = -1 },
+            newGoal = newGoal?.let { action -> { selected = -1; action(index) } }
+        )
+    }
+
+    if (latest != null && showNote && latest.note.isNotBlank()) {
+        AlertDialog(onDismissRequest = { showNote = false }, title = { Text("Заметка") },
+            text = { Text(latest.note) }, confirmButton = { TextButton({ showNote = false }) { Text("Закрыть") } })
     }
 }
 
 @Composable
-private fun Readings(areas: List<Area>, entry: Entry) {
-    val low = entry.low.firstOrNull()
-    HorizontalDivider(color = Rule)
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Средний балл", color = Muted, style = MaterialTheme.typography.labelLarge)
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(score(entry.average), color = Accent, fontSize = 32.sp, lineHeight = 38.sp,
-                    fontWeight = FontWeight.SemiBold)
-                Text("из 10", Modifier.padding(bottom = 5.dp), color = Muted, style = MaterialTheme.typography.labelMedium)
+private fun SphereDetails(
+    area: Area, value: Int, change: Int?, onClose: () -> Unit, newGoal: (() -> Unit)?
+) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(area.name) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("$value из 10", color = Accent, style = MaterialTheme.typography.headlineMedium)
+                    if (change != null) Text("${delta(change.toDouble(), false)} к прошлой",
+                        Modifier.padding(bottom = 3.dp), color = if (change < 0) FocusTone else Muted,
+                        style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(area.advice, style = MaterialTheme.typography.bodyLarge)
             }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(if (low == null) "Баллы по сферам" else "Ниже всего", color = Muted,
-                style = MaterialTheme.typography.labelLarge)
-            Text(
-                if (low == null) "Все равны" else entry.low.joinToString(", ") { areas[it].short },
-                style = MaterialTheme.typography.titleMedium, color = if (low == null) Ink else FocusTone
-            )
-        }
-    }
-    HorizontalDivider(color = Rule)
+        },
+        confirmButton = {
+            if (newGoal != null) TextButton(newGoal) { Text("Поставить цель") }
+            else TextButton(onClose) { Text("Закрыть") }
+        },
+        dismissButton = { if (newGoal != null) TextButton(onClose) { Text("Закрыть") } }
+    )
 }
 
 @Composable

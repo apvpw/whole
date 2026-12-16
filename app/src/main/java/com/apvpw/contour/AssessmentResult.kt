@@ -6,19 +6,14 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 
 @Composable
@@ -30,6 +25,8 @@ internal fun AssessmentResult(
     var failed by remember(scores) { mutableStateOf(false) }
     var retry by remember(scores) { mutableIntStateOf(0) }
     val reveal = remember(scores) { Animatable(0f) }
+    var noteOpen by rememberSaveable { mutableStateOf(note.isNotBlank()) }
+    var showAdvice by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(scores, retry) {
         try {
@@ -47,6 +44,7 @@ internal fun AssessmentResult(
     val editLast = { if (!model.busy) edit(areas.lastIndex) }
     BackHandler(onBack = editLast)
     val result = summary
+    val focus = result?.low?.firstOrNull()
     Column(Modifier.fillMaxSize()) {
         Page(Modifier.weight(1f)) {
             item { AssessmentHeader("Итог оценки", editLast) }
@@ -54,37 +52,23 @@ internal fun AssessmentResult(
             if (result != null) {
                 item {
                     Column(
-                        Modifier.fillMaxWidth().background(Panel, PanelShape).padding(horizontal = 12.dp, vertical = 13.dp),
+                        Modifier.fillMaxWidth().background(Panel, PanelShape).padding(14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Box(Modifier.size(24.dp).background(PanelGrid, CircleShape),
-                                contentAlignment = Alignment.Center) {
-                                GlyphIcon(Glyph.Check, Mint, Modifier.size(15.dp))
-                            }
-                            Text("Все сферы оценены", color = PanelText, style = MaterialTheme.typography.labelLarge)
+                        BalanceReadout(result.average, result.previous?.average, dark = true,
+                            shown = { result.average * reveal.value })
+                        Box(Modifier.widthIn(max = 242.dp).fillMaxWidth()) {
+                            BalanceWheel(
+                                labels = areas.map { it.short },
+                                scores = scores.toList(),
+                                showLabels = false,
+                                report = true,
+                                focus = result.low,
+                                reveal = { reveal.value },
+                                description = "Колесо завершённой оценки",
+                                onAxis = if (model.busy) null else edit
+                            )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        ResultNumber(result.average) { reveal.value }
-                        Spacer(Modifier.height(8.dp))
-                        BalanceWheel(
-                            labels = areas.map { it.short },
-                            scores = scores.toList(),
-                            showScores = true,
-                            report = true,
-                            focus = result.low,
-                            reveal = { reveal.value },
-                            description = "Колесо завершённой оценки",
-                            onAxis = if (model.busy) null else edit
-                        )
-                    }
-                }
-                item {
-                    Column(Modifier.graphicsLayer { alpha = ((reveal.value - .38f) / .62f).coerceIn(0f, 1f) }) {
-                        ResultInsight(areas, result)
                     }
                 }
                 item {
@@ -93,16 +77,32 @@ internal fun AssessmentResult(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Заметка", style = MaterialTheme.typography.titleLarge)
-                        TextButton({ edit(0) }, enabled = !model.busy) { Text("Изменить баллы") }
+                        Text("Сферы", style = MaterialTheme.typography.titleLarge)
+                        TextButton({ edit(0) }, enabled = !model.busy) { Text("Изменить") }
                     }
-                    OutlinedTextField(
-                        value = note, onValueChange = changeNote, enabled = !model.busy,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Заметка (необязательно)") },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
-                        minLines = 2, maxLines = 5, shape = ButtonShape
-                    )
+                    ScoreGrid(areas, scores.toList(), result.low) { if (!model.busy) edit(it) }
+                }
+                item {
+                    HorizontalDivider(color = Rule)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        if (focus != null) {
+                            TextButton({ showAdvice = true }) { Text("Совет") }
+                        }
+                        TextButton({ noteOpen = !noteOpen }, enabled = !model.busy) {
+                            GlyphIcon(Glyph.Note, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (noteOpen) "Свернуть заметку" else if (note.isBlank()) "Добавить заметку" else "Заметка")
+                        }
+                    }
+                    if (noteOpen) {
+                        OutlinedTextField(
+                            value = note, onValueChange = changeNote, enabled = !model.busy,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Заметка") },
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                            minLines = 2, maxLines = 5, shape = ButtonShape
+                        )
+                    }
                 }
             } else if (failed) {
                 item {
@@ -126,39 +126,13 @@ internal fun AssessmentResult(
             }
         }
     }
-}
 
-@Composable
-private fun ResultNumber(average: Double, reveal: () -> Float) {
-    Column(
-        Modifier.clearAndSetSemantics { contentDescription = "Средний балл ${score(average)} из 10" },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(score(average * reveal()), color = Mint, fontSize = 46.sp, lineHeight = 50.sp,
-                fontWeight = FontWeight.SemiBold)
-            Text("из 10", Modifier.padding(bottom = 5.dp), color = PanelMuted, style = MaterialTheme.typography.labelMedium)
-        }
-        Text("Средний балл", color = PanelMuted, style = MaterialTheme.typography.bodyMedium)
+    if (showAdvice && focus != null) {
+        AlertDialog(
+            onDismissRequest = { showAdvice = false },
+            title = { Text(areas[focus].name) },
+            text = { Text(areas[focus].advice, style = MaterialTheme.typography.bodyLarge) },
+            confirmButton = { TextButton({ showAdvice = false }) { Text("Закрыть") } }
+        )
     }
-}
-
-@Composable
-private fun ResultInsight(areas: List<Area>, result: RatingSummary) {
-    val low = result.low.firstOrNull()
-    if (low == null) {
-        Text("Все сферы получили одинаковый балл.", color = Muted, style = MaterialTheme.typography.bodyLarge)
-        return
-    }
-    HorizontalDivider(color = Rule)
-    Column(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("С чего начать", color = Muted, style = MaterialTheme.typography.labelLarge)
-        Text(areas[low].name, style = MaterialTheme.typography.titleLarge, color = FocusTone)
-        Text(areas[low].advice, style = MaterialTheme.typography.bodyLarge)
-        if (result.high.isNotEmpty()) {
-            Text("Выше всего: ${result.high.joinToString(", ") { areas[it].short }}",
-                Modifier.padding(top = 3.dp), color = Accent, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-    HorizontalDivider(color = Rule)
 }

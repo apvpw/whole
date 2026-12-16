@@ -58,7 +58,7 @@ bool validArea(int area);
 std::string trim(std::string_view text);
 std::size_t textLength(std::string_view text);
 Balance analyze(const Scores& scores);
-Comparison compare(const Entry& current, const Entry& previous);
+Comparison compare(const Scores& current, const Scores& previous);
 std::vector<Point> trend(const Data& data, int area);
 void addEntry(Data& data, const Scores& scores, std::string note, long long time);
 bool saveGoal(Data& data, int id, int area, std::string title);

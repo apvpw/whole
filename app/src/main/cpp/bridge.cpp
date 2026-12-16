@@ -51,11 +51,25 @@ void jsonSummary(std::ostream& out, const Scores& scores) {
     jsonArray(out, result.high, jsonInt);
 }
 
-void jsonEntry(std::ostream& out, const Entry& entry) {
+void jsonComparison(std::ostream& out, const Scores& current, const Scores& previous) {
+    const auto result = compare(current, previous);
+    out << "{\"average\":" << result.average << ",\"changes\":";
+    jsonArray(out, result.changes, jsonInt);
+    out << '}';
+}
+
+void jsonPrevious(std::ostream& out, const Scores& current, const Entry* previous) {
+    out << ",\"previous\":";
+    if (previous) jsonComparison(out, current, previous->scores);
+    else out << "null";
+}
+
+void jsonEntry(std::ostream& out, const Entry& entry, const Entry* previous) {
     out << "{\"id\":" << entry.id << ",\"time\":" << entry.time << ",\"scores\":";
     jsonArray(out, entry.scores, jsonInt);
     out << ',';
     jsonSummary(out, entry.scores);
+    jsonPrevious(out, entry.scores, previous);
     out << ",\"note\":";
     jsonText(out, entry.note);
     out << '}';
@@ -73,9 +87,14 @@ std::string snapshot(const Data& data) {
         jsonText(stream, area.advice);
         stream << '}';
     });
-    out << ",\"entries\":";
+    out << ",\"entries\":[";
     // Для журнала сначала идут последние добавленные оценки.
-    jsonArray(out, std::vector<Entry>(data.entries.rbegin(), data.entries.rend()), jsonEntry);
+    for (auto index = data.entries.size(); index > 0; --index) {
+        if (index != data.entries.size()) out << ',';
+        const auto* previous = index > 1 ? &data.entries[index - 2] : nullptr;
+        jsonEntry(out, data.entries[index - 1], previous);
+    }
+    out << ']';
     const auto writeGoals = [&](bool done) {
         out << '[';
         bool first = true;
@@ -118,11 +137,8 @@ std::string comparisonResult(const Data& data, int a, int b) {
     const auto* previous = findEntry(data, b);
     if (!current || !previous || a == b) return error("comparison");
 
-    const auto result = compare(*current, *previous);
     std::ostringstream out;
-    out << "{\"average\":" << result.average << ",\"changes\":";
-    jsonArray(out, result.changes, jsonInt);
-    out << '}';
+    jsonComparison(out, current->scores, previous->scores);
     return out.str();
 }
 
@@ -138,15 +154,6 @@ std::string trendResult(const Data& data, int area) {
 }
 
 std::string run(int directory, Action action, int a, int b, const Scores& scores, const std::string& text) {
-    if (action == Action::Summarize) {
-        if (!validScores(scores)) return error("scores");
-        std::ostringstream out;
-        out << '{';
-        jsonSummary(out, scores);
-        out << '}';
-        return out.str();
-    }
-
     const std::lock_guard<std::mutex> lock(storageMutex);
     Data data;
     if (!loadData(directory, data)) return error("read");
@@ -155,6 +162,15 @@ std::string run(int directory, Action action, int a, int b, const Scores& scores
         case Action::Read: return snapshot(data);
         case Action::Compare: return comparisonResult(data, a, b);
         case Action::Trend: return trendResult(data, a);
+        case Action::Summarize: {
+            if (!validScores(scores)) return error("scores");
+            std::ostringstream out;
+            out << '{';
+            jsonSummary(out, scores);
+            jsonPrevious(out, scores, data.entries.empty() ? nullptr : &data.entries.back());
+            out << '}';
+            return out.str();
+        }
         case Action::AddEntry: {
             if (!validScores(scores)) return error("scores");
             if (textLength(text) > noteLimit) return error("note");

@@ -46,6 +46,7 @@ internal fun BalanceWheel(
     comparison: List<Int>? = null,
     active: Int? = null,
     showScores: Boolean = false,
+    showLabels: Boolean = true,
     dark: Boolean = true,
     report: Boolean = false,
     focus: List<Int> = emptyList(),
@@ -68,7 +69,7 @@ internal fun BalanceWheel(
     }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        WheelLabel(displayedLabels[0], active == 0, line, labelColor, Modifier, onAxis?.let { { it(0) } })
+        if (showLabels) WheelLabel(displayedLabels[0], active == 0, line, labelColor, Modifier, onAxis?.let { { it(0) } })
         Box(Modifier.widthIn(max = if (report) 360.dp else 340.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
             BoxWithConstraints(Modifier.widthIn(max = if (report) 348.dp else 312.dp).fillMaxWidth()) {
                 val diameter = maxWidth
@@ -86,7 +87,11 @@ internal fun BalanceWheel(
                             }
                         })
                 ) {
-                    val radius = size.minDimension * if (report && size.width < 300.dp.toPx()) .33f else WheelRadius
+                    val radius = size.minDimension * when {
+                        !showLabels -> .45f
+                        report && size.width < 300.dp.toPx() -> .33f
+                        else -> WheelRadius
+                    }
                     if (report) {
                         val tint = line.copy(alpha = .045f)
                         for (level in 10 downTo 2 step 2) {
@@ -137,16 +142,18 @@ internal fun BalanceWheel(
                         ))
                     }
                 }
-                val offset = diameter / 5.4f
-                WheelLabel(displayedLabels[7], active == 7, line, labelColor, Modifier.align(Alignment.TopStart).offset(y = offset / 3), onAxis?.let { { it(7) } })
-                WheelLabel(displayedLabels[1], active == 1, line, labelColor, Modifier.align(Alignment.TopEnd).offset(y = offset / 3), onAxis?.let { { it(1) } })
-                WheelLabel(displayedLabels[6], active == 6, line, labelColor, Modifier.align(Alignment.CenterStart), onAxis?.let { { it(6) } })
-                WheelLabel(displayedLabels[2], active == 2, line, labelColor, Modifier.align(Alignment.CenterEnd), onAxis?.let { { it(2) } })
-                WheelLabel(displayedLabels[5], active == 5, line, labelColor, Modifier.align(Alignment.BottomStart).offset(y = -offset / 3), onAxis?.let { { it(5) } })
-                WheelLabel(displayedLabels[3], active == 3, line, labelColor, Modifier.align(Alignment.BottomEnd).offset(y = -offset / 3), onAxis?.let { { it(3) } })
+                if (showLabels) {
+                    val offset = diameter / 5.4f
+                    WheelLabel(displayedLabels[7], active == 7, line, labelColor, Modifier.align(Alignment.TopStart).offset(y = offset / 3), onAxis?.let { { it(7) } })
+                    WheelLabel(displayedLabels[1], active == 1, line, labelColor, Modifier.align(Alignment.TopEnd).offset(y = offset / 3), onAxis?.let { { it(1) } })
+                    WheelLabel(displayedLabels[6], active == 6, line, labelColor, Modifier.align(Alignment.CenterStart), onAxis?.let { { it(6) } })
+                    WheelLabel(displayedLabels[2], active == 2, line, labelColor, Modifier.align(Alignment.CenterEnd), onAxis?.let { { it(2) } })
+                    WheelLabel(displayedLabels[5], active == 5, line, labelColor, Modifier.align(Alignment.BottomStart).offset(y = -offset / 3), onAxis?.let { { it(5) } })
+                    WheelLabel(displayedLabels[3], active == 3, line, labelColor, Modifier.align(Alignment.BottomEnd).offset(y = -offset / 3), onAxis?.let { { it(3) } })
+                }
             }
         }
-        WheelLabel(displayedLabels[4], active == 4, line, labelColor, Modifier, onAxis?.let { { it(4) } })
+        if (showLabels) WheelLabel(displayedLabels[4], active == 4, line, labelColor, Modifier, onAxis?.let { { it(4) } })
     }
 }
 

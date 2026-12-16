@@ -26,7 +26,7 @@ internal fun Goals(
     val toRemove = goals.firstOrNull { it.id == removing }
 
     Page {
-        item { PageTitle("Цели", "Небольшие шаги в выбранных сферах") }
+        item { PageTitle("Цели") }
         item { PrimaryAction("Новая цель", add, Glyph.Plus, enabled = !model.busy) }
         item {
             Row(
@@ -46,8 +46,8 @@ internal fun Goals(
         if (model.error != null) item { InlineError(model.error) }
         if (goals.isEmpty()) {
             item {
-                if (completed) EmptySection(Glyph.Check, "Завершённых целей пока нет", "Отметьте цель выполненной, и она появится здесь.")
-                else EmptySection(Glyph.Goal, "В работе нет целей", "Выберите сферу и запишите действие, которое хотите выполнить.")
+                if (completed) EmptySection(Glyph.Check, "Завершённых целей пока нет", "Здесь появятся выполненные цели.")
+                else EmptySection(Glyph.Goal, "В работе нет целей", "Добавьте цель для любой сферы.")
             }
         }
         items(goals.size, key = { goals[it].id }) { index ->

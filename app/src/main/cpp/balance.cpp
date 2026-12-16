@@ -50,10 +50,10 @@ Balance analyze(const Scores& scores) {
     return result;
 }
 
-Comparison compare(const Entry& current, const Entry& previous) {
-    Comparison result{analyze(current.scores).average - analyze(previous.scores).average, {}};
+Comparison compare(const Scores& current, const Scores& previous) {
+    Comparison result{analyze(current).average - analyze(previous).average, {}};
     for (int area = 0; area < areaCount; ++area) {
-        result.changes[area] = current.scores[area] - previous.scores[area];
+        result.changes[area] = current[area] - previous[area];
     }
     return result;
 }

@@ -32,7 +32,7 @@ int main() {
     const std::string note = "Новая строка\n«Заметка» \"в кавычках\" \\";
     addEntry(original, first, note, 1'750'000'100'000);
     addEntry(original, second, "Повторная оценка", 1'750'000'000'000);
-    const auto comparison = compare(original.entries.back(), original.entries.front());
+    const auto comparison = compare(original.entries.back().scores, original.entries.front().scores);
     check(comparison.average == 0.25 && comparison.changes == Scores{1, 0, -1, 1, 0, 0, 1, 0},
           "Разница двух оценок");
 

@@ -37,7 +37,7 @@ internal fun Assessment(
         item { AssessmentWheel(areas, scores, active) { active = it } }
         item {
             val index = active
-            ScorePicker(areas[index], index, scores[index], areas.size,
+            ScorePicker(areas[index], index, scores[index],
                 previous = { active-- },
                 choose = { value ->
                     val updated = scores.copyOf().also { it[index] = value }
@@ -73,7 +73,7 @@ private fun AssessmentWheel(areas: List<Area>, scores: IntArray, active: Int, se
             Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Колесо оценки", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = PanelText)
+            Text("Оценено", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = PanelText)
             Text("$filled из ${areas.size}", style = MaterialTheme.typography.labelLarge, color = Mint)
         }
         Box(Modifier.widthIn(max = 270.dp).fillMaxWidth()) {
@@ -96,11 +96,10 @@ private fun AssessmentWheel(areas: List<Area>, scores: IntArray, active: Int, se
 }
 
 @Composable
-private fun ScorePicker(area: Area, index: Int, score: Int, total: Int, previous: () -> Unit, choose: (Int) -> Unit) {
+private fun ScorePicker(area: Area, index: Int, score: Int, previous: () -> Unit, choose: (Int) -> Unit) {
     Sheet {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Сфера ${index + 1} из $total", style = MaterialTheme.typography.labelMedium, color = Muted)
                 Crossfade(area.name, label = "Текущая сфера") { name ->
                     Text(name, style = MaterialTheme.typography.titleLarge)
                 }

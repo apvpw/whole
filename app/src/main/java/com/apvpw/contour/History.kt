@@ -11,6 +11,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 
@@ -21,14 +23,13 @@ internal fun History(
     var metric by rememberSaveable { mutableIntStateOf(-1) }
     var metricPicker by rememberSaveable { mutableStateOf(false) }
     Page {
-        item { PageTitle("История", "Оценки и изменения со временем") }
+        item { PageTitle("История") }
         if (data.entries.isEmpty()) {
             item { EmptySection(Glyph.History, "Оценок пока нет", "Сохраните первую оценку, чтобы начать отслеживать изменения.") }
             item { PrimaryAction("Начать оценку", start, Glyph.Plus) }
         } else {
             item {
                 Sheet {
-                    SectionTitle("Динамика")
                     ChoiceButton(data.areas.getOrNull(metric)?.name ?: "Средний балл") { metricPicker = true }
                     TrendContent(data.entries.first().id, metric, model)
                 }
@@ -92,8 +93,15 @@ private fun EntryRow(entry: Entry, open: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(day(entry.time), style = MaterialTheme.typography.titleMedium)
             val time = clock(entry.time)
-            Text(if (entry.note.isBlank()) time else "$time  /  Есть заметка",
+            Text(time,
                 style = MaterialTheme.typography.bodyMedium, color = Muted)
+        }
+        entry.previous?.let { previous ->
+            Text(delta(previous.average, true), style = MaterialTheme.typography.labelLarge,
+                color = if (previous.average < 0) FocusTone else if (previous.average == 0.0) Muted else Accent)
+        }
+        if (entry.note.isNotBlank()) {
+            GlyphIcon(Glyph.Note, Muted, Modifier.size(16.dp).semantics { contentDescription = "Есть заметка" })
         }
         GlyphIcon(Glyph.Next, Muted)
     }
