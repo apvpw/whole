@@ -110,7 +110,8 @@ private fun ContourApp(model: ScreenModel = viewModel()) {
 @Composable
 private fun TabLayout(selected: Tab, onTab: (Tab) -> Unit, content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= 680.dp) {
+        val compactLandscape = maxWidth >= 480.dp && maxHeight < 400.dp && maxWidth > maxHeight
+        if (maxWidth >= 600.dp || compactLandscape) {
             Row {
                 NavigationRail(containerColor = White, windowInsets = WindowInsets(0)) {
                     Spacer(Modifier.height(12.dp))

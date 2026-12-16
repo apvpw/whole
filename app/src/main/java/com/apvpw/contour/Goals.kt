@@ -37,7 +37,7 @@ internal fun Goals(
                     showCompleted(false)
                     model.clearError()
                 }
-                GoalFilter("Завершённые", completed, Modifier.weight(1f)) {
+                GoalFilter("Завершены", completed, Modifier.weight(1f)) {
                     showCompleted(true)
                     model.clearError()
                 }
