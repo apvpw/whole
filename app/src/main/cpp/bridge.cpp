@@ -71,14 +71,24 @@ std::string snapshot(const Data& data) {
     out << ",\"entries\":";
     // Для журнала сначала идут последние добавленные оценки.
     jsonArray(out, std::vector<Entry>(data.entries.rbegin(), data.entries.rend()), jsonEntry);
-    out << ",\"goals\":";
-    jsonArray(out, std::vector<Goal>(data.goals.rbegin(), data.goals.rend()),
-        [](std::ostream& stream, const Goal& goal) {
-            stream << "{\"id\":" << goal.id << ",\"area\":" << goal.area
-                   << ",\"done\":" << (goal.done ? "true" : "false") << ",\"title\":";
-            jsonText(stream, goal.title);
-            stream << '}';
-        });
+    const auto writeGoals = [&](bool done) {
+        out << '[';
+        bool first = true;
+        for (auto it = data.goals.rbegin(); it != data.goals.rend(); ++it) {
+            if (it->done != done) continue;
+            if (!first) out << ',';
+            out << "{\"id\":" << it->id << ",\"area\":" << it->area
+                << ",\"done\":" << (it->done ? "true" : "false") << ",\"title\":";
+            jsonText(out, it->title);
+            out << '}';
+            first = false;
+        }
+        out << ']';
+    };
+    out << ",\"activeGoals\":";
+    writeGoals(false);
+    out << ",\"doneGoals\":";
+    writeGoals(true);
     out << '}';
     return out.str();
 }

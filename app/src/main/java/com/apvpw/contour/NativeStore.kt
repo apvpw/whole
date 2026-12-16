@@ -14,7 +14,7 @@ internal data class Entry(
 )
 
 internal data class Goal(val id: Int, val area: Int, val title: String, val done: Boolean)
-internal data class Snapshot(val areas: List<Area>, val entries: List<Entry>, val goals: List<Goal>)
+internal data class Snapshot(val areas: List<Area>, val entries: List<Entry>, val activeGoals: List<Goal>, val doneGoals: List<Goal>)
 internal data class Comparison(val average: Double, val changes: List<Int>)
 internal data class TrendPoint(val time: Long, val value: Double)
 
@@ -68,8 +68,13 @@ internal class NativeStore(private val directory: File) {
             Entry(getInt("id"), getLong("time"), getDouble("average"), getJSONArray("scores").ints(),
                 getJSONArray("low").ints(), getJSONArray("high").ints(), getString("note"))
         },
-        goals = getJSONArray("goals").objects { Goal(getInt("id"), getInt("area"), getString("title"), getBoolean("done")) }
+        activeGoals = getJSONArray("activeGoals").goals(),
+        doneGoals = getJSONArray("doneGoals").goals()
     )
+
+    private fun JSONArray.goals() = objects {
+        Goal(getInt("id"), getInt("area"), getString("title"), getBoolean("done"))
+    }
 
     companion object {
         init { System.loadLibrary("contour") }

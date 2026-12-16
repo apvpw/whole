@@ -27,10 +27,11 @@ class MainActivity : ComponentActivity() {
 
 private enum class Tab(val label: String, val glyph: Glyph) {
     Overview("Обзор", Glyph.Wheel),
-    History("История", Glyph.History)
+    History("История", Glyph.History),
+    Goals("Цели", Glyph.Goal)
 }
 
-private enum class Route { Home, Assessment, Entry, Compare }
+private enum class Route { Home, Assessment, Entry, Compare, GoalEditor }
 
 @Composable
 private fun ContourApp(model: ScreenModel = viewModel()) {
@@ -38,6 +39,14 @@ private fun ContourApp(model: ScreenModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(Tab.Overview) }
     var route by rememberSaveable { mutableStateOf(Route.Home) }
     var entryId by rememberSaveable { mutableIntStateOf(0) }
+    var goalId by rememberSaveable { mutableIntStateOf(0) }
+    var suggestedArea by rememberSaveable { mutableIntStateOf(-1) }
+    val newGoal: (Int) -> Unit = { area ->
+        model.clearError()
+        goalId = 0
+        suggestedArea = area
+        route = Route.GoalEditor
+    }
     val close = {
         model.clearError()
         route = Route.Home
@@ -64,9 +73,23 @@ private fun ContourApp(model: ScreenModel = viewModel()) {
                     EntryDetails(it, snapshot.areas, close)
                 }
                 Route.Compare -> CompareHistory(snapshot, model, close)
-                Route.Home -> TabLayout(tab, onTab = { tab = it }) {
+                Route.GoalEditor -> {
+                    val goal = snapshot.activeGoals.firstOrNull { it.id == goalId }
+                        ?: snapshot.doneGoals.firstOrNull { it.id == goalId }
+                    GoalEditor(snapshot.areas, goal, suggestedArea, model, close) {
+                        tab = Tab.Goals
+                        close()
+                    }
+                }
+                Route.Home -> TabLayout(tab, onTab = { model.clearError(); tab = it }) {
                     when (tab) {
-                        Tab.Overview -> Overview(snapshot, start = start)
+                        Tab.Overview -> Overview(snapshot, start, newGoal)
+                        Tab.Goals -> Goals(snapshot, model, add = { newGoal(-1) }, edit = { goal ->
+                            model.clearError()
+                            goalId = goal.id
+                            suggestedArea = goal.area
+                            route = Route.GoalEditor
+                        })
                         Tab.History -> History(snapshot, model, start, open = {
                             entryId = it
                             route = Route.Entry
