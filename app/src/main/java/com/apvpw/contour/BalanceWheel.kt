@@ -1,0 +1,121 @@
+package com.apvpw.contour
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import kotlin.math.*
+
+private const val AxisCount = 8
+private const val WheelRadius = 0.40f
+
+private fun axisPoint(center: Offset, radius: Float, axis: Int): Offset {
+    val angle = (axis - 2) * PI / 4
+    return center + Offset(cos(angle).toFloat() * radius, sin(angle).toFloat() * radius)
+}
+
+private fun octagon(points: List<Offset>) = Path().apply {
+    moveTo(points.first().x, points.first().y)
+    points.drop(1).forEach { lineTo(it.x, it.y) }
+    close()
+}
+
+@Composable
+internal fun BalanceWheel(
+    labels: List<String>,
+    scores: List<Int>? = null,
+    comparison: List<Int>? = null,
+    active: Int? = null,
+    dark: Boolean = true,
+    description: String = "Колесо баланса",
+    onAxis: ((Int) -> Unit)? = null
+) {
+    val grid = if (dark) PanelGrid else Rule
+    val line = if (dark) Mint else Accent
+    val second = if (dark) CompareTone else FocusTone
+    val labelColor = if (dark) PanelMuted else Muted
+    val currentTap by rememberUpdatedState(onAxis)
+    val values = List(AxisCount) { index ->
+        animateFloatAsState((scores?.get(index) ?: 0).toFloat(), tween(320), label = "Ось")
+    }
+
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(labels[0], style = MaterialTheme.typography.labelMedium, color = if (active == 0) line else labelColor)
+        Box(Modifier.fillMaxWidth().widthIn(max = 340.dp), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.widthIn(max = 312.dp).fillMaxWidth()) {
+                val diameter = maxWidth
+                Canvas(
+                    Modifier.fillMaxWidth().aspectRatio(1.16f)
+                        .semantics { contentDescription = description }
+                        .then(if (onAxis == null) Modifier else Modifier.pointerInput(Unit) {
+                            detectTapGestures { point ->
+                                val dx = point.x - size.width / 2f
+                                val dy = point.y - size.height / 2f
+                                if (hypot(dx, dy) > 18.dp.toPx()) {
+                                    val axis = ((atan2(dy, dx) / (PI / 4)).roundToInt() + 10) % AxisCount
+                                    currentTap?.invoke(axis)
+                                }
+                            }
+                        })
+                ) {
+                    val radius = size.minDimension * WheelRadius
+                    for (level in 2..10 step 2) {
+                        val points = List(AxisCount) { axisPoint(center, radius * level / 10, it) }
+                        drawPath(octagon(points), grid, style = Stroke(1.dp.toPx()))
+                    }
+                    repeat(AxisCount) { index ->
+                        drawLine(if (active == index) line else grid, center, axisPoint(center, radius, index),
+                            strokeWidth = (if (active == index) 1.5.dp else 1.dp).toPx())
+                    }
+
+                    if (scores != null) {
+                        val points = values.mapIndexed { index, value ->
+                            axisPoint(center, radius * value.value / 10, index)
+                        }
+                        drawPath(octagon(points), line.copy(alpha = 0.20f))
+                        drawPath(octagon(points), line, style = Stroke(2.dp.toPx()))
+                        points.forEachIndexed { index, point ->
+                            if (scores[index] > 0) drawCircle(line, (if (active == index) 4.dp else 2.6.dp).toPx(), point)
+                        }
+                    }
+                    if (comparison != null) {
+                        val points = comparison.mapIndexed { index, value -> axisPoint(center, radius * value / 10, index) }
+                        drawPath(octagon(points), second, style = Stroke(
+                            2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                        ))
+                    }
+                }
+                val offset = diameter / 5.4f
+                WheelLabel(labels[7], active == 7, line, labelColor, Modifier.align(Alignment.TopStart).offset(y = offset / 3))
+                WheelLabel(labels[1], active == 1, line, labelColor, Modifier.align(Alignment.TopEnd).offset(y = offset / 3))
+                WheelLabel(labels[6], active == 6, line, labelColor, Modifier.align(Alignment.CenterStart))
+                WheelLabel(labels[2], active == 2, line, labelColor, Modifier.align(Alignment.CenterEnd))
+                WheelLabel(labels[5], active == 5, line, labelColor, Modifier.align(Alignment.BottomStart).offset(y = -offset / 3))
+                WheelLabel(labels[3], active == 3, line, labelColor, Modifier.align(Alignment.BottomEnd).offset(y = -offset / 3))
+            }
+        }
+        Text(labels[4], style = MaterialTheme.typography.labelMedium, color = if (active == 4) line else labelColor)
+    }
+}
+
+@Composable
+private fun WheelLabel(text: String, active: Boolean, line: Color, muted: Color, modifier: Modifier) {
+    Text(text, modifier.widthIn(max = 78.dp), style = MaterialTheme.typography.labelMedium,
+        color = if (active) line else muted, textAlign = TextAlign.Center)
+}
