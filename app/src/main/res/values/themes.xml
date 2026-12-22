@@ -1,7 +1,7 @@
 <resources>
     <style name="Theme.Contour" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowBackground">#F3F5F2</item>
-        <item name="android:colorAccent">#225E52</item>
+        <item name="android:windowBackground">#F6F7F5</item>
+        <item name="android:colorAccent">#29382F</item>
     </style>
 </resources>

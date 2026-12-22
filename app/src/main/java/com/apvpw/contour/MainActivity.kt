@@ -87,7 +87,7 @@ private fun ContourApp(model: ScreenModel = viewModel()) {
                 Route.Home -> TabLayout(tab, onTab = { model.clearError(); tab = it }) {
                     tabs.SaveableStateProvider(tab.name) {
                         when (tab) {
-                            Tab.Overview -> Overview(snapshot, start, newGoal)
+                            Tab.Overview -> Overview(snapshot, start, newGoal) { tab = Tab.History }
                             Tab.Goals -> Goals(snapshot, model, completedGoals, { completedGoals = it },
                                 add = { newGoal(-1) }, edit = { goal ->
                                 model.clearError()

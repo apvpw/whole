@@ -66,17 +66,17 @@ internal fun AssessmentHeader(title: String, back: () -> Unit) {
 private fun AssessmentWheel(areas: List<Area>, scores: IntArray, active: Int, select: (Int) -> Unit) {
     val filled = scores.count { it > 0 }
     Column(
-        Modifier.fillMaxWidth().background(Panel, PanelShape).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Оценено", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = PanelText)
-            Text("$filled из ${areas.size}", style = MaterialTheme.typography.labelLarge, color = Mint)
+            Text("Оценено", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Ink)
+            Text("$filled из ${areas.size}", style = MaterialTheme.typography.labelLarge, color = Accent)
         }
-        Box(Modifier.widthIn(max = 270.dp).fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth()) {
             BalanceWheel(
                 areas.map { it.short }, scores.toList(), active = active, showScores = true,
                 description = "Колесо оценки. Заполнено $filled из ${areas.size}.", onAxis = select
@@ -85,9 +85,9 @@ private fun AssessmentWheel(areas: List<Area>, scores: IntArray, active: Int, se
         Row(Modifier.fillMaxWidth().height(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             scores.forEachIndexed { index, score ->
                 val color = when {
-                    score > 0 -> Mint
-                    active == index -> PanelMuted
-                    else -> PanelGrid
+                    score > 0 -> SphereStyles[index].fill
+                    active == index -> SphereStyles[index].ink
+                    else -> Rule
                 }
                 Box(Modifier.weight(1f).fillMaxHeight().background(color, ButtonShape))
             }
@@ -99,6 +99,8 @@ private fun AssessmentWheel(areas: List<Area>, scores: IntArray, active: Int, se
 private fun ScorePicker(area: Area, index: Int, score: Int, previous: () -> Unit, choose: (Int) -> Unit) {
     Sheet {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SphereBadge(index)
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Crossfade(area.name, label = "Текущая сфера") { name ->
                     Text(name, style = MaterialTheme.typography.titleLarge)
@@ -120,7 +122,7 @@ private fun ScorePicker(area: Area, index: Int, score: Int, previous: () -> Unit
                     val selected = score == value
                     Box(
                         Modifier.weight(1f).heightIn(min = 48.dp).clip(ButtonShape)
-                            .background(if (selected) Accent else Paper)
+                            .background(if (selected) SphereStyles[index].ink else SphereStyles[index].fill.copy(alpha = .14f))
                             .selectable(selected, role = Role.RadioButton) { choose(value) }
                             .semantics { contentDescription = "Оценка $value" }.padding(4.dp),
                         contentAlignment = Alignment.Center

@@ -53,8 +53,13 @@ internal fun Goals(
         items(goals.size, key = { goals[it].id }) { index ->
             val goal = goals[index]
             Sheet {
-                Text(data.areas[goal.area].name, color = Accent, style = MaterialTheme.typography.labelLarge)
-                Text(goal.title, style = MaterialTheme.typography.titleLarge)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SphereBadge(goal.area)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(data.areas[goal.area].name, color = SphereStyles[goal.area].ink, style = MaterialTheme.typography.labelLarge)
+                        Text(goal.title, style = MaterialTheme.typography.titleLarge)
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(
                         { model.toggleGoal(goal.id) }, Modifier.weight(1f),

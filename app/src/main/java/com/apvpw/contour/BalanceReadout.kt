@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,76 +21,135 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun BalanceReadout(
-    average: Double, previous: Double?, dark: Boolean = false, shown: () -> Double = { average }
+    average: Double, previous: Double?, focusCount: Int? = null, shown: () -> Double = { average }
 ) {
-    val primary = if (dark) Mint else Ink
-    val secondary = if (dark) PanelMuted else Muted
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(
-            Modifier.weight(1f).clearAndSetSemantics { contentDescription = "Средний балл ${score(average)} из 10" },
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                AverageNumber(shown, dark)
-                Text("/ 10", Modifier.padding(bottom = 5.dp), color = secondary, style = MaterialTheme.typography.bodyMedium)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stack = maxWidth < 255.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+        if (stack) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AverageReading(average, previous, shown)
+                if (focusCount != null) {
+                    HorizontalDivider(color = Rule)
+                    FocusReading(focusCount, Modifier.fillMaxWidth())
+                }
             }
-            Text("Средний балл", color = secondary, style = MaterialTheme.typography.bodyMedium)
-        }
-
-        if (previous != null) {
-            val tint = when {
-                previous == 0.0 -> secondary
-                dark && previous < 0 -> CompareTone
-                previous < 0 -> FocusTone
-                dark -> primary
-                else -> Accent
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(delta(previous, true), color = tint, style = MaterialTheme.typography.headlineMedium)
-                Text("к прошлой оценке", color = secondary, style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) { AverageReading(average, previous, shown) }
+                if (focusCount != null) {
+                    Box(Modifier.width(1.dp).height(52.dp).background(Rule))
+                    FocusReading(focusCount, Modifier.weight(.72f))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun AverageNumber(shown: () -> Double, dark: Boolean) {
-    Text(score(shown()), color = if (dark) Mint else Ink, fontSize = 42.sp, lineHeight = 46.sp,
-        fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp, maxLines = 1)
+private fun AverageReading(average: Double, previous: Double?, shown: () -> Double) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            Modifier.clearAndSetSemantics { contentDescription = "Средний балл ${score(average)} из 10" },
+            verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            AverageNumber(shown)
+            Text("из 10", Modifier.padding(bottom = 5.dp), color = Ink, style = MaterialTheme.typography.titleMedium)
+        }
+        Text("Средний баланс", color = Muted, style = MaterialTheme.typography.bodyMedium)
+        if (previous != null) {
+            val color = if (previous < 0) FocusTone else if (previous == 0.0) Muted else SphereStyles[0].ink
+            Text("${delta(previous, true)} к прошлой оценке", color = color, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 @Composable
-internal fun ScoreGrid(areas: List<Area>, scores: List<Int>, low: List<Int>, onArea: (Int) -> Unit) {
+private fun FocusReading(count: Int, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (count > 0) {
+            Text(count.toString(), color = Ink, style = MaterialTheme.typography.headlineMedium)
+            Text(
+                when (count) {
+                    1 -> "сфера в фокусе"
+                    in 2..4 -> "сферы в фокусе"
+                    else -> "сфер в фокусе"
+                },
+                color = Muted, style = MaterialTheme.typography.bodyMedium
+            )
+        } else {
+            Text("Баллы равны", color = Muted, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+@Composable
+private fun AverageNumber(shown: () -> Double) {
+    Text(score(shown()), color = Ink, fontSize = 37.sp, lineHeight = 42.sp,
+        fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, maxLines = 1)
+}
+
+@Composable
+internal fun ScoreGrid(areas: List<Area>, scores: List<Int>, onArea: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
         val columns = if (maxWidth < 280.dp || scale > 1.27f) 1 else 2
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             areas.indices.chunked(columns).forEach { group ->
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     group.forEach { index ->
-                        val color = if (index in low) FocusTone else Accent
+                        val style = SphereStyles[index]
                         Column(
-                            Modifier.weight(1f).heightIn(min = 50.dp).clip(ButtonShape)
+                            Modifier.weight(1f).heightIn(min = 48.dp).clip(ButtonShape)
                                 .clickable(role = Role.Button) { onArea(index) }
                                 .semantics { contentDescription = "${areas[index].name}, ${scores[index]} из 10" }
-                                .padding(horizontal = 7.dp, vertical = 6.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                .padding(horizontal = 4.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             Row(
                                 Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Text(areas[index].short, Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.bodyLarge)
-                                Text(scores[index].toString(), color = color, style = MaterialTheme.typography.titleMedium)
+                                SphereIcon(index, style.ink, Modifier.size(16.dp))
+                                Text(areas[index].short, Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.bodyMedium)
+                                Text(scores[index].toString(), color = style.ink, style = MaterialTheme.typography.titleMedium)
                             }
-                            Box(Modifier.fillMaxWidth().height(4.dp).background(Rule, CircleShape)) {
-                                Box(Modifier.fillMaxWidth(scores[index] / 10f).fillMaxHeight().background(color, CircleShape))
-                            }
+                            SphereBar(index, scores[index])
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun SphereBar(index: Int, value: Int) {
+    Box(Modifier.fillMaxWidth().height(8.dp).background(Rule, CircleShape)) {
+        Box(Modifier.fillMaxWidth(value / 10f).fillMaxHeight().background(SphereStyles[index].fill, CircleShape))
+    }
+}
+
+@Composable
+internal fun SphereRow(index: Int, area: Area, value: Int, status: String? = null, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 68.dp)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SphereBadge(index)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(area.name, style = MaterialTheme.typography.titleMedium)
+                    if (status != null) Text(status, color = Muted, style = MaterialTheme.typography.labelMedium)
+                }
+                Text("$value из 10", color = Ink, style = MaterialTheme.typography.bodyMedium)
+            }
+            SphereBar(index, value)
         }
     }
 }

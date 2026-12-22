@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -46,28 +45,29 @@ internal fun AssessmentResult(
     val result = summary
     val focus = result?.low?.firstOrNull()
     Column(Modifier.fillMaxSize()) {
-        Page(Modifier.weight(1f)) {
+        Page(Modifier.weight(1f), spacing = 12.dp) {
             item { AssessmentHeader("Итог оценки", editLast) }
 
             if (result != null) {
                 item {
                     Column(
-                        Modifier.fillMaxWidth().background(Panel, PanelShape).padding(14.dp),
+                        Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        BalanceReadout(result.average, result.previous?.average, dark = true,
-                            shown = { result.average * reveal.value })
-                        Box(Modifier.widthIn(max = 242.dp).fillMaxWidth()) {
+                        Box(Modifier.widthIn(max = 334.dp).fillMaxWidth()) {
                             BalanceWheel(
                                 labels = areas.map { it.short },
                                 scores = scores.toList(),
-                                showLabels = false,
-                                report = true,
                                 focus = result.low,
                                 reveal = { reveal.value },
                                 description = "Колесо завершённой оценки",
                                 onAxis = if (model.busy) null else edit
                             )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Sheet(padding = 12.dp) {
+                            BalanceReadout(result.average, result.previous?.average, result.low.size,
+                                shown = { result.average * reveal.value })
                         }
                     }
                 }
@@ -80,7 +80,7 @@ internal fun AssessmentResult(
                         Text("Сферы", style = MaterialTheme.typography.titleLarge)
                         TextButton({ edit(0) }, enabled = !model.busy) { Text("Изменить") }
                     }
-                    ScoreGrid(areas, scores.toList(), result.low) { if (!model.busy) edit(it) }
+                    ScoreGrid(areas, scores.toList()) { if (!model.busy) edit(it) }
                 }
                 item {
                     HorizontalDivider(color = Rule)

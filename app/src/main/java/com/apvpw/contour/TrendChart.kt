@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -21,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
 @Composable
-internal fun TrendChart(points: List<TrendPoint>, average: Boolean) {
+internal fun TrendChart(points: List<TrendPoint>, average: Boolean, color: Color) {
     var selected by rememberSaveable(points.size) { mutableIntStateOf(points.lastIndex) }
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(points) {
@@ -41,13 +42,13 @@ internal fun TrendChart(points: List<TrendPoint>, average: Boolean) {
     }
     val current = points[selected]
     val value = if (average) score(current.value) else current.value.toInt().toString()
-    Text("$value из 10", style = MaterialTheme.typography.headlineMedium, color = Accent)
+    Text("$value из 10", style = MaterialTheme.typography.headlineMedium, color = color)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.height(138.dp).padding(vertical = 2.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.height(154.dp).padding(vertical = 2.dp), verticalArrangement = Arrangement.SpaceBetween) {
             for (tick in listOf(10, 5, 1)) Text(tick.toString(), style = MaterialTheme.typography.labelMedium, color = Muted)
         }
         Canvas(
-            Modifier.weight(1f).height(138.dp)
+            Modifier.weight(1f).height(154.dp)
                 .semantics { contentDescription = "График. ${moment(current.time)}, $value из 10." }
                 .pointerInput(positions) {
                     detectTapGestures { tap ->
@@ -70,15 +71,24 @@ internal fun TrendChart(points: List<TrendPoint>, average: Boolean) {
                 Offset(x + positions[index] * width, bottom + (end - bottom) * reveal.value)
             }
             val focus = coords[selected]
-            drawLine(Accent.copy(alpha = .35f), Offset(focus.x, top), Offset(focus.x, bottom), 1.dp.toPx())
+            drawLine(color.copy(alpha = .30f), Offset(focus.x, top), Offset(focus.x, bottom), 1.dp.toPx())
             val path = Path().apply {
                 moveTo(coords.first().x, coords.first().y)
                 coords.drop(1).forEach { lineTo(it.x, it.y) }
             }
-            drawPath(path, Accent, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-            if (coords.size <= 40) coords.forEach { drawCircle(Accent, 2.6.dp.toPx(), it) }
+            if (coords.size > 1) {
+                val area = Path().apply {
+                    moveTo(coords.first().x, bottom)
+                    coords.forEach { lineTo(it.x, it.y) }
+                    lineTo(coords.last().x, bottom)
+                    close()
+                }
+                drawPath(area, color.copy(alpha = .09f))
+            }
+            drawPath(path, color, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round))
+            if (coords.size <= 40) coords.forEach { drawCircle(color, 2.6.dp.toPx(), it) }
             drawCircle(White, 5.dp.toPx(), focus)
-            drawCircle(Accent, 5.dp.toPx(), focus, style = Stroke(2.dp.toPx()))
+            drawCircle(color, 5.dp.toPx(), focus, style = Stroke(2.dp.toPx()))
         }
     }
     if (points.size > 1) {

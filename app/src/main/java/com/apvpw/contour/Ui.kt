@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -39,7 +40,7 @@ internal fun delta(value: Double, decimal: Boolean) = when {
     else -> "0"
 }
 
-internal val ButtonShape = RoundedCornerShape(10.dp)
+internal val ButtonShape = RoundedCornerShape(12.dp)
 internal val PanelShape = RoundedCornerShape(16.dp)
 
 internal enum class Glyph { Wheel, History, Goal, Plus, Back, Next, Down, Check, Edit, Delete, Note }
@@ -95,12 +96,12 @@ internal fun GlyphIcon(glyph: Glyph, color: Color = Accent, modifier: Modifier =
 }
 
 @Composable
-internal fun Page(modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
+internal fun Page(modifier: Modifier = Modifier, spacing: Dp = 16.dp, content: LazyListScope.() -> Unit) {
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val gutter = if (maxWidth < 360.dp) 16.dp else 20.dp
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize(),
             contentPadding = PaddingValues(start = gutter, end = gutter, top = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+            verticalArrangement = Arrangement.spacedBy(spacing), content = content)
     }
 }
 
@@ -134,13 +135,13 @@ internal fun PrimaryAction(label: String, onClick: () -> Unit, icon: Glyph? = nu
             GlyphIcon(icon, if (enabled) White else Muted)
             Spacer(Modifier.width(8.dp))
         }
-        Text(label)
+        Text(label, style = MaterialTheme.typography.titleMedium)
     }
 }
 
 @Composable
-internal fun Sheet(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().background(White, PanelShape).border(1.dp, Rule, PanelShape).padding(16.dp),
+internal fun Sheet(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().background(White, PanelShape).border(1.dp, Rule, PanelShape).padding(padding),
         verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }
 

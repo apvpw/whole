@@ -76,7 +76,7 @@ private fun TrendContent(revision: Int, metric: Int, model: ScreenModel) {
             TextButton({ attempt++ }) { Text("Повторить") }
         }
         current == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        current.isNotEmpty() -> key(metric) { TrendChart(current, metric == -1) }
+        current.isNotEmpty() -> key(metric) { TrendChart(current, metric == -1, if (metric == -1) Accent else SphereStyles[metric].ink) }
     }
 }
 
@@ -141,7 +141,7 @@ internal fun CompareHistory(data: Snapshot, model: ScreenModel, back: () -> Unit
     }
 
     Page {
-        item { PageTitle("Сравнение", "Разница между выбранными оценками", back) }
+        item { PageTitle("Сравнение", back = back) }
         item {
             Sheet {
                 Text("Основная оценка", style = MaterialTheme.typography.labelLarge)
@@ -152,14 +152,13 @@ internal fun CompareHistory(data: Snapshot, model: ScreenModel, back: () -> Unit
         }
         item {
             Column(
-                Modifier.fillMaxWidth().background(Panel, PanelShape).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Два колеса", color = PanelText, style = MaterialTheme.typography.titleLarge)
                 BalanceWheel(data.areas.map { it.short }, current.scores, previous.scores,
                     description = "Наложенные колёса двух оценок")
-                Legend("Основная оценка", Mint, dashed = false)
-                Legend("Оценка для сравнения", CompareTone, dashed = true)
+                Legend("Основная оценка", SphereStyles[0].fill, dashed = false)
+                Legend("Оценка для сравнения", Ink, dashed = true)
             }
         }
         when {
@@ -181,6 +180,8 @@ internal fun CompareHistory(data: Snapshot, model: ScreenModel, back: () -> Unit
                     Column {
                         data.areas.forEachIndexed { i, area ->
                             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                                SphereIcon(i, SphereStyles[i].ink, Modifier.size(19.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(area.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                                 Text("${previous.scores[i]} → ${current.scores[i]}", color = Muted)
                                 Spacer(Modifier.width(16.dp))
@@ -218,6 +219,6 @@ private fun Legend(label: String, color: Color, dashed: Boolean) {
             Box(Modifier.width(if (dashed) 4.dp else 28.dp).height(2.dp)
                 .background(color, RoundedCornerShape(1.dp)))
         }
-        Text(label, color = PanelText, style = MaterialTheme.typography.bodyMedium)
+        Text(label, color = Ink, style = MaterialTheme.typography.bodyMedium)
     }
 }

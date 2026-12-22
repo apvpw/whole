@@ -13,31 +13,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.*
-
-private const val AxisCount = 8
-private const val WheelRadius = 0.37f
-
-private fun axisPoint(center: Offset, radius: Float, axis: Int): Offset {
-    val angle = (axis - 2) * PI / 4
-    return center + Offset(cos(angle).toFloat() * radius, sin(angle).toFloat() * radius)
-}
-
-private fun octagon(points: List<Offset>) = Path().apply {
-    moveTo(points.first().x, points.first().y)
-    points.drop(1).forEach { lineTo(it.x, it.y) }
-    close()
-}
 
 @Composable
 internal fun BalanceWheel(
@@ -47,123 +34,131 @@ internal fun BalanceWheel(
     active: Int? = null,
     showScores: Boolean = false,
     showLabels: Boolean = true,
-    dark: Boolean = true,
-    report: Boolean = false,
     focus: List<Int> = emptyList(),
     reveal: () -> Float = { 1f },
     description: String = "Колесо баланса",
     onAxis: ((Int) -> Unit)? = null
 ) {
-    val grid = if (dark) PanelGrid else if (report) Accent.copy(alpha = .21f) else Rule
-    val line = if (dark) Mint else Accent
-    val second = if (dark) CompareTone else FocusTone
-    val labelColor = if (dark) PanelMuted else Muted
-    val currentTap by rememberUpdatedState(onAxis)
-    val values = List(AxisCount) { index ->
-        animateFloatAsState((scores?.get(index) ?: 0).toFloat(), tween(320), label = "Ось")
+    val tap by rememberUpdatedState(onAxis)
+    val values = List(8) { index ->
+        animateFloatAsState((scores?.get(index) ?: 0).toFloat(), tween(340), label = labels[index])
     }
-
-    val displayedLabels = labels.mapIndexed { index, name ->
-        val score = scores?.get(index)
-        if (showScores && score != null && score > 0) "$name $score" else name
+    val other = comparison?.mapIndexed { index, score ->
+        animateFloatAsState(score.toFloat(), tween(340), label = "Сравнение ${labels[index]}")
     }
-
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (showLabels) WheelLabel(displayedLabels[0], active == 0, line, labelColor, Modifier, onAxis?.let { { it(0) } })
-        Box(Modifier.widthIn(max = if (report) 360.dp else 340.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            BoxWithConstraints(Modifier.widthIn(max = if (report) 348.dp else 312.dp).fillMaxWidth()) {
-                val diameter = maxWidth
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.widthIn(max = 404.dp).fillMaxWidth()) {
+            val namesFit = showLabels && maxWidth >= 278.dp && LocalDensity.current.fontScale <= 1.3f
+            val diameter = if (namesFit) (maxWidth - 114.dp).coerceIn(164.dp, 280.dp)
+                else (maxWidth - 16.dp).coerceIn(130.dp, 252.dp)
+            val labelWidth = if (namesFit) ((maxWidth - diameter) / 2 + 5.dp).coerceAtLeast(58.dp) else 0.dp
+            val offset = diameter * .15f
+            Box(Modifier.fillMaxWidth().height(diameter + if (namesFit) 78.dp else 12.dp)) {
                 Canvas(
-                    Modifier.fillMaxWidth().aspectRatio(1.16f)
-                        .semantics { contentDescription = description }
+                    Modifier.align(Alignment.Center).size(diameter)
+                        .semantics {
+                            contentDescription = description
+                            if (onAxis != null) {
+                                customActions = labels.mapIndexed { index, label ->
+                                    CustomAccessibilityAction("$label, открыть") { tap?.invoke(index); true }
+                                }
+                            }
+                        }
                         .then(if (onAxis == null) Modifier else Modifier.pointerInput(Unit) {
                             detectTapGestures { point ->
-                                val dx = point.x - size.width / 2f
-                                val dy = point.y - size.height / 2f
-                                if (hypot(dx, dy) > 18.dp.toPx()) {
-                                    val axis = ((atan2(dy, dx) / (PI / 4)).roundToInt() + 10) % AxisCount
-                                    currentTap?.invoke(axis)
+                                val offsetFromCenter = point - Offset(size.width / 2f, size.height / 2f)
+                                val distance = offsetFromCenter.getDistance()
+                                if (distance > 5.dp.toPx() && distance <= min(size.width, size.height) / 2f) {
+                                    val index = ((atan2(offsetFromCenter.y, offsetFromCenter.x) * 4 / PI).roundToInt() + 10) % 8
+                                    tap?.invoke(index)
                                 }
                             }
                         })
                 ) {
-                    val radius = size.minDimension * when {
-                        !showLabels -> .45f
-                        report && size.width < 300.dp.toPx() -> .33f
-                        else -> WheelRadius
-                    }
-                    if (report) {
-                        val tint = line.copy(alpha = .045f)
-                        for (level in 10 downTo 2 step 2) {
-                            drawPath(octagon(List(AxisCount) { axisPoint(center, radius * level / 10, it) }), tint)
-                        }
-                    }
-                    if (showScores && scores?.any { it == 0 } == true) {
-                        values.forEachIndexed { index, value ->
-                            val length = radius * value.value / 10
-                            if (length > 0) {
-                                drawArc(line.copy(alpha = .22f), index * 45f - 104f, 28f, useCenter = true,
-                                    topLeft = center - Offset(length, length), size = Size(length * 2, length * 2))
-                            }
-                        }
-                    }
-                    for (level in 2..10 step 2) {
-                        val points = List(AxisCount) { axisPoint(center, radius * level / 10, it) }
-                        drawPath(octagon(points), grid, style = Stroke(1.dp.toPx()))
-                    }
-                    repeat(AxisCount) { index ->
-                        drawLine(if (active == index) line else grid, center, axisPoint(center, radius, index),
-                            strokeWidth = (if (active == index) 1.5.dp else 1.dp).toPx())
+                    val outer = size.minDimension / 2 - 3.dp.toPx()
+                    fun radius(score: Float) = outer * score / 10f
+                    val progress = reveal()
+                    val radii = values.mapIndexed { index, value ->
+                        val delay = index * .035f
+                        radius(value.value * ((progress - delay) / (1 - delay)).coerceIn(0f, 1f))
                     }
 
-                    if (scores != null) {
-                        val progress = reveal()
-                        val points = values.mapIndexed { index, value ->
-                            val delay = if (report) index * .035f else 0f
-                            val growth = ((progress - delay) / (1 - delay)).coerceIn(0f, 1f)
-                            axisPoint(center, radius * value.value * growth / 10, index)
-                        }
-                        drawPath(octagon(points), line.copy(alpha = if (report) .23f else .20f))
-                        drawPath(octagon(points), line, style = Stroke((if (report) 2.4.dp else 2.dp).toPx()))
-                        points.forEachIndexed { index, point ->
-                            if (scores[index] > 0 && progress > index * .035f) {
-                                val color = if (index in focus) second else line
-                                drawCircle(color, (if (active == index || index in focus) 4.dp else 2.6.dp).toPx(), point)
-                                if (index in focus && report) {
-                                    drawCircle(color, 6.dp.toPx(), point, style = Stroke(1.dp.toPx()))
-                                }
-                            }
+                    for (index in 0..7) {
+                        val style = SphereStyles[index]
+                        val start = index * 45f - 111.5f
+                        val sweep = 43f
+                        drawArc(style.fill.copy(alpha = if (index == active) .17f else .055f), start, sweep, true,
+                            center - Offset(outer, outer), Size(outer*2,outer*2))
+                        val length = radii[index]
+                        if (length > 0) {
+                            drawArc(style.fill, start, sweep, true,
+                                center - Offset(length,length), Size(length*2,length*2))
                         }
                     }
-                    if (comparison != null) {
-                        val points = comparison.mapIndexed { index, value -> axisPoint(center, radius * value / 10, index) }
-                        drawPath(octagon(points), second, style = Stroke(
-                            2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
-                        ))
+                    for (level in 1..10) {
+                        val ring = radius(level.toFloat())
+                        drawCircle(Ink.copy(alpha = if (level == 10) .25f else .14f), ring,
+                            style = Stroke((if (level == 10) 1.dp else .65.dp).toPx()))
+                    }
+                    for (index in 0..7) {
+                        val side = index * 45f - 112.5f
+                        val angle = side * PI / 180
+                        drawLine(White, center,
+                            center + Offset(cos(angle).toFloat()*outer,sin(angle).toFloat()*outer),
+                            1.6.dp.toPx())
+                        val style = SphereStyles[index]
+                        val length = radii[index]
+                        if (index == active) {
+                            drawArc(style.ink, side+1f, 43f, true, center-Offset(outer,outer), Size(outer*2,outer*2),
+                                style=Stroke(1.7.dp.toPx()))
+                        } else if (index in focus && length > 0) {
+                            val angleMiddle = (index * 45f - 90f) * PI / 180
+                            val dot = center + Offset(cos(angleMiddle).toFloat()*length,sin(angleMiddle).toFloat()*length)
+                            drawCircle(White, 3.8.dp.toPx(), dot)
+                            drawCircle(style.ink, 2.5.dp.toPx(), dot)
+                        }
+                        if (other != null) {
+                            val previous = radius(other[index].value)
+                            val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                            // Пунктир показывает радиус предыдущей записи.
+                            drawArc(Ink, side+1.5f, 42f, true, center-Offset(previous,previous), Size(previous*2,previous*2),
+                                style=Stroke(1.8.dp.toPx(),pathEffect=dash))
+                        }
                     }
                 }
-                if (showLabels) {
-                    val offset = diameter / 5.4f
-                    WheelLabel(displayedLabels[7], active == 7, line, labelColor, Modifier.align(Alignment.TopStart).offset(y = offset / 3), onAxis?.let { { it(7) } })
-                    WheelLabel(displayedLabels[1], active == 1, line, labelColor, Modifier.align(Alignment.TopEnd).offset(y = offset / 3), onAxis?.let { { it(1) } })
-                    WheelLabel(displayedLabels[6], active == 6, line, labelColor, Modifier.align(Alignment.CenterStart), onAxis?.let { { it(6) } })
-                    WheelLabel(displayedLabels[2], active == 2, line, labelColor, Modifier.align(Alignment.CenterEnd), onAxis?.let { { it(2) } })
-                    WheelLabel(displayedLabels[5], active == 5, line, labelColor, Modifier.align(Alignment.BottomStart).offset(y = -offset / 3), onAxis?.let { { it(5) } })
-                    WheelLabel(displayedLabels[3], active == 3, line, labelColor, Modifier.align(Alignment.BottomEnd).offset(y = -offset / 3), onAxis?.let { { it(3) } })
+                if (namesFit) {
+                    for (index in labels.indices) {
+                        val placement = when (index) {
+                            0 -> Modifier.align(Alignment.TopCenter)
+                            1 -> Modifier.align(Alignment.TopEnd).padding(top = offset, end = 7.dp)
+                            2 -> Modifier.align(Alignment.CenterEnd)
+                            3 -> Modifier.align(Alignment.BottomEnd).padding(bottom = offset, end = 7.dp)
+                            4 -> Modifier.align(Alignment.BottomCenter)
+                            5 -> Modifier.align(Alignment.BottomStart).padding(bottom = offset, start = 7.dp)
+                            6 -> Modifier.align(Alignment.CenterStart)
+                            else -> Modifier.align(Alignment.TopStart).padding(top = offset, start = 7.dp)
+                        }
+                        val width = if (index == 0 || index == 4) 112.dp else labelWidth
+                        WheelLabel(index, labels[index], if (showScores) scores?.get(index) else null,
+                            active, placement.width(width), onAxis?.let { { it(index) } })
+                    }
                 }
             }
         }
-        if (showLabels) WheelLabel(displayedLabels[4], active == 4, line, labelColor, Modifier, onAxis?.let { { it(4) } })
     }
 }
 
 @Composable
-private fun WheelLabel(
-    text: String, active: Boolean, line: Color, muted: Color, modifier: Modifier, onClick: (() -> Unit)?
-) {
-    Text(
-        text, modifier.widthIn(max = 78.dp)
-            .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)),
-        style = MaterialTheme.typography.labelMedium, color = if (active) line else muted, textAlign = TextAlign.Center
-    )
+private fun WheelLabel(index: Int, name: String, value: Int?, active: Int?, modifier: Modifier, click: (() -> Unit)?) {
+    val color = if (active == null || active == index) SphereStyles[index].ink else Muted
+    Column(
+        modifier.then(if (click == null) Modifier else Modifier.clickable(role = Role.Button, onClick = click)),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        SphereIcon(index, color, Modifier.size(19.dp))
+        Spacer(Modifier.height(2.dp))
+        Text(if (value != null && value > 0) "$name $value" else name,
+            style = MaterialTheme.typography.labelMedium, color = if (active == index) color else Ink,
+            textAlign = TextAlign.Center)
+    }
 }
