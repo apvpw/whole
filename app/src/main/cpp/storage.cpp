@@ -12,7 +12,8 @@ namespace {
 
 constexpr char fileName[] = "contour-v1.txt";
 constexpr char tempName[] = "contour-v1.tmp";
-constexpr char header[] = "CONTOUR1";
+constexpr char header[] = "CONTOUR2";
+constexpr char oldHeader[] = "CONTOUR1";
 constexpr std::size_t maxFileSize = 16 * 1024 * 1024;
 
 class File {
@@ -28,7 +29,7 @@ bool parse(std::istream& input, Data& result) {
     std::string version;
     int entries = 0;
     int goals = 0;
-    if (!(input >> version >> entries >> goals) || version != header ||
+    if (!(input >> version >> entries >> goals) || (version != header && version != oldHeader) ||
         entries < 0 || entries > recordLimit || goals < 0 || goals > recordLimit) return false;
 
     for (int index = 0; index < entries; ++index) {
@@ -40,6 +41,7 @@ bool parse(std::istream& input, Data& result) {
         if (!(input >> std::quoted(entry.note)) || !validScores(entry.scores) ||
             textLength(entry.note) > noteLimit || entry.id <= 0 || entry.time <= 0 ||
             (!result.entries.empty() && entry.id <= result.entries.back().id)) return false;
+        if (version == header && (!(input >> entry.focus) || !validFocus(entry.focus))) return false;
         result.entries.push_back(std::move(entry));
     }
 
@@ -59,7 +61,7 @@ std::string serialize(const Data& data) {
     for (const auto& entry : data.entries) {
         output << entry.id << ' ' << entry.time;
         for (int score : entry.scores) output << ' ' << score;
-        output << ' ' << std::quoted(entry.note) << '\n';
+        output << ' ' << std::quoted(entry.note) << ' ' << entry.focus << '\n';
     }
     for (const auto& goal : data.goals) {
         output << goal.id << ' ' << goal.area << ' ' << goal.done << ' ' << std::quoted(goal.title) << '\n';

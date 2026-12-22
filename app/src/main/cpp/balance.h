@@ -13,7 +13,7 @@ using Scores = std::array<int, areaCount>;
 struct Area {
     const char* name;
     const char* shortName;
-    const char* advice;
+    std::array<const char*, 3> advice;
 };
 
 extern const std::array<Area, areaCount> areas;
@@ -23,6 +23,7 @@ struct Entry {
     long long time;
     Scores scores;
     std::string note;
+    int focus = -1;
 };
 
 struct Goal {
@@ -53,14 +54,23 @@ struct Point {
     double value;
 };
 
+struct Guidance {
+    std::array<std::string_view, areaCount> tips;
+    std::vector<int> suggested;
+    std::string_view general;
+};
+
 bool validScores(const Scores& scores);
 bool validArea(int area);
+bool validFocus(int area);
 std::string trim(std::string_view text);
 std::size_t textLength(std::string_view text);
 Balance analyze(const Scores& scores);
+Guidance guidance(const Scores& scores);
 Comparison compare(const Scores& current, const Scores& previous);
 std::vector<Point> trend(const Data& data, int area);
-void addEntry(Data& data, const Scores& scores, std::string note, long long time);
+void addEntry(Data& data, const Scores& scores, std::string note, long long time, int focus = -1);
+bool setFocus(Data& data, int id, int focus);
 bool saveGoal(Data& data, int id, int area, std::string title);
 bool toggleGoal(Data& data, int id);
 bool removeGoal(Data& data, int id);

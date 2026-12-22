@@ -54,7 +54,7 @@ private fun ContourApp(model: ScreenModel = viewModel()) {
         route = Route.Home
     }
     val start = { route = Route.Assessment }
-    BackHandler(route != Route.Home || tab != Tab.Overview) {
+    BackHandler(route != Route.Assessment && (route != Route.Home || tab != Tab.Overview)) {
         if (route != Route.Home) close() else tab = Tab.Overview
     }
     Surface(Modifier.fillMaxSize(), color = Paper) {
@@ -87,7 +87,7 @@ private fun ContourApp(model: ScreenModel = viewModel()) {
                 Route.Home -> TabLayout(tab, onTab = { model.clearError(); tab = it }) {
                     tabs.SaveableStateProvider(tab.name) {
                         when (tab) {
-                            Tab.Overview -> Overview(snapshot, start, newGoal) { tab = Tab.History }
+                            Tab.Overview -> Overview(snapshot, start, newGoal, model::setFocus, model.busy, model.error) { tab = Tab.History }
                             Tab.Goals -> Goals(snapshot, model, completedGoals, { completedGoals = it },
                                 add = { newGoal(-1) }, edit = { goal ->
                                 model.clearError()

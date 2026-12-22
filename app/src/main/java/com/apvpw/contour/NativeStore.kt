@@ -6,25 +6,27 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-internal data class Area(val name: String, val short: String, val advice: String)
+internal data class Area(val name: String, val short: String)
 
 internal data class Entry(
     val id: Int, val time: Long, val average: Double, val scores: List<Int>,
-    val low: List<Int>, val high: List<Int>, val note: String, val previous: Comparison?
+    val low: List<Int>, val high: List<Int>, val note: String, val previous: Comparison?,
+    val focus: Int, val guidance: Guidance
 )
 
 internal data class Goal(val id: Int, val area: Int, val title: String, val done: Boolean)
 internal data class Snapshot(val areas: List<Area>, val entries: List<Entry>, val activeGoals: List<Goal>, val doneGoals: List<Goal>)
 internal data class Comparison(val average: Double, val changes: List<Int>)
 internal data class TrendPoint(val time: Long, val value: Double)
-internal data class RatingSummary(val average: Double, val low: List<Int>, val previous: Comparison?)
+internal data class Guidance(val tips: List<String>, val suggested: List<Int>, val general: String)
+internal data class RatingSummary(val average: Double, val previous: Comparison?, val guidance: Guidance)
 
 internal class StoreError(val code: String) : Exception(code)
 
 @Keep
 internal class NativeStore(private val directory: File) {
     // Порядок команд совпадает с Action в bridge.cpp.
-    private enum class Action { Read, AddEntry, Compare, Trend, SaveGoal, ToggleGoal, RemoveGoal, Summarize }
+    private enum class Action { Read, AddEntry, Compare, Trend, SaveGoal, ToggleGoal, RemoveGoal, Summarize, SetFocus }
 
     private external fun request(
         directory: Int, action: Int, a: Int, b: Int, scores: IntArray?, text: ByteArray?
@@ -49,11 +51,13 @@ internal class NativeStore(private val directory: File) {
     }
 
     fun read() = call(Action.Read).snapshot()
-    fun addEntry(scores: IntArray, note: String) = call(Action.AddEntry, scores = scores, text = note).snapshot()
+    fun addEntry(scores: IntArray, note: String, focus: Int) =
+        call(Action.AddEntry, a = focus, scores = scores, text = note).snapshot()
+    fun setFocus(id: Int, focus: Int) = call(Action.SetFocus, id, focus).snapshot()
     fun summarize(scores: IntArray): RatingSummary {
         val json = call(Action.Summarize, scores = scores)
-        return RatingSummary(json.getDouble("average"), json.getJSONArray("low").ints(),
-            json.optJSONObject("previous")?.comparison())
+        return RatingSummary(json.getDouble("average"), json.optJSONObject("previous")?.comparison(),
+            json.getJSONObject("guidance").guidance())
     }
     fun saveGoal(id: Int, area: Int, title: String) = call(Action.SaveGoal, id, area, text = title).snapshot()
     fun toggleGoal(id: Int) = call(Action.ToggleGoal, id).snapshot()
@@ -68,11 +72,11 @@ internal class NativeStore(private val directory: File) {
     }
 
     private fun JSONObject.snapshot() = Snapshot(
-        areas = getJSONArray("areas").objects { Area(getString("name"), getString("short"), getString("advice")) },
+        areas = getJSONArray("areas").objects { Area(getString("name"), getString("short")) },
         entries = getJSONArray("entries").objects {
             Entry(getInt("id"), getLong("time"), getDouble("average"), getJSONArray("scores").ints(),
                 getJSONArray("low").ints(), getJSONArray("high").ints(), getString("note"),
-                optJSONObject("previous")?.comparison())
+                optJSONObject("previous")?.comparison(), getInt("focus"), getJSONObject("guidance").guidance())
         },
         activeGoals = getJSONArray("activeGoals").goals(),
         doneGoals = getJSONArray("doneGoals").goals()
@@ -83,6 +87,10 @@ internal class NativeStore(private val directory: File) {
     }
 
     private fun JSONObject.comparison() = Comparison(getDouble("average"), getJSONArray("changes").ints())
+    private fun JSONObject.guidance() = Guidance(
+        getJSONArray("tips").let { array -> List(array.length()) { array.getString(it) } },
+        getJSONArray("suggested").ints(), getString("general")
+    )
 
     companion object {
         init { System.loadLibrary("contour") }

@@ -1,6 +1,5 @@
 package com.apvpw.contour
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -17,15 +16,16 @@ import kotlinx.coroutines.CancellationException
 
 @Composable
 internal fun AssessmentResult(
-    areas: List<Area>, scores: IntArray, note: String, model: ScreenModel,
-    changeNote: (String) -> Unit, edit: (Int) -> Unit, save: () -> Unit
+    areas: List<Area>, scores: IntArray, note: String, focus: Int, model: ScreenModel,
+    changeNote: (String) -> Unit, chooseFocus: (Int) -> Unit, edit: (Int) -> Unit,
+    back: () -> Unit, save: () -> Unit
 ) {
     var summary by remember(scores) { mutableStateOf<RatingSummary?>(null) }
     var failed by remember(scores) { mutableStateOf(false) }
     var retry by remember(scores) { mutableIntStateOf(0) }
     val reveal = remember(scores) { Animatable(0f) }
     var noteOpen by rememberSaveable { mutableStateOf(note.isNotBlank()) }
-    var showAdvice by rememberSaveable { mutableStateOf(false) }
+    var focusPicker by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(scores, retry) {
         try {
@@ -40,13 +40,10 @@ internal fun AssessmentResult(
         if (summary != null) reveal.animateTo(1f, tween(860, easing = FastOutSlowInEasing))
     }
 
-    val editLast = { if (!model.busy) edit(areas.lastIndex) }
-    BackHandler(onBack = editLast)
     val result = summary
-    val focus = result?.low?.firstOrNull()
     Column(Modifier.fillMaxSize()) {
         Page(Modifier.weight(1f), spacing = 12.dp) {
-            item { AssessmentHeader("Итог оценки", editLast) }
+            item { AssessmentHeader("Итог оценки", back) }
 
             if (result != null) {
                 item {
@@ -58,7 +55,7 @@ internal fun AssessmentResult(
                             BalanceWheel(
                                 labels = areas.map { it.short },
                                 scores = scores.toList(),
-                                focus = result.low,
+                                focus = listOfNotNull(focus.takeIf { it >= 0 }),
                                 reveal = { reveal.value },
                                 description = "Колесо завершённой оценки",
                                 onAxis = if (model.busy) null else edit
@@ -66,11 +63,17 @@ internal fun AssessmentResult(
                         }
                         Spacer(Modifier.height(6.dp))
                         Sheet(padding = 12.dp) {
-                            BalanceReadout(result.average, result.previous?.average, result.low.size,
+                            BalanceReadout(result.average, result.previous?.average,
+                                focusName = areas.getOrNull(focus)?.short,
+                                onChooseFocus = { if (!model.busy) focusPicker = true },
                                 shown = { result.average * reveal.value })
                         }
                     }
                 }
+                if (focus >= 0) {
+                    item { FocusAdvice(areas, result.guidance, focus) }
+                }
+                item { Recommendations(areas, result.guidance, except = focus) }
                 item {
                     Row(
                         Modifier.fillMaxWidth(),
@@ -84,10 +87,7 @@ internal fun AssessmentResult(
                 }
                 item {
                     HorizontalDivider(color = Rule)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        if (focus != null) {
-                            TextButton({ showAdvice = true }) { Text("Совет") }
-                        }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton({ noteOpen = !noteOpen }, enabled = !model.busy) {
                             GlyphIcon(Glyph.Note, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
@@ -127,12 +127,10 @@ internal fun AssessmentResult(
         }
     }
 
-    if (showAdvice && focus != null) {
-        AlertDialog(
-            onDismissRequest = { showAdvice = false },
-            title = { Text(areas[focus].name) },
-            text = { Text(areas[focus].advice, style = MaterialTheme.typography.bodyLarge) },
-            confirmButton = { TextButton({ showAdvice = false }) { Text("Закрыть") } }
-        )
+    if (focusPicker) {
+        FocusDialog(areas, scores.toList(), focus, close = { focusPicker = false }) {
+            chooseFocus(it)
+            focusPicker = false
+        }
     }
 }

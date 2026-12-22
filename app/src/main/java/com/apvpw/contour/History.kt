@@ -115,8 +115,8 @@ internal fun EntryDetails(entry: Entry, areas: List<Area>, back: () -> Unit) {
         item { SectionTitle("Оценки по сферам") }
         item { AreaResults(areas, entry) }
         if (entry.note.isNotBlank()) item { EntryNote(entry.note) }
-        item { SectionTitle("На что обратить внимание") }
-        item { Advice(areas, entry, null) }
+        if (entry.focus >= 0) item { FocusAdvice(areas, entry.guidance, entry.focus) }
+        item { Recommendations(areas, entry.guidance, except = entry.focus) }
     }
 }
 

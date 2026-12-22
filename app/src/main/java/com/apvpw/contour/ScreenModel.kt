@@ -23,7 +23,9 @@ internal class ScreenModel(application: Application) : AndroidViewModel(applicat
     init { refresh() }
 
     fun refresh() = update { store.read() }
-    fun addEntry(scores: IntArray, note: String, done: () -> Unit) = update(done) { store.addEntry(scores, note) }
+    fun addEntry(scores: IntArray, note: String, focus: Int, done: () -> Unit) =
+        update(done) { store.addEntry(scores, note, focus) }
+    fun setFocus(id: Int, focus: Int) = update { store.setFocus(id, focus) }
     fun saveGoal(id: Int, area: Int, title: String, done: () -> Unit) = update(done) { store.saveGoal(id, area, title) }
     fun toggleGoal(id: Int) = update { store.toggleGoal(id) }
     fun removeGoal(id: Int) = update { store.removeGoal(id) }
@@ -60,6 +62,7 @@ private fun errorText(code: String?) = when (code) {
     "area" -> "Выберите сферу."
     "limit" -> "Достигнут предел числа записей."
     "missing" -> "Цель не найдена."
+    "entry" -> "Оценка не найдена."
     "read" -> "Не удалось прочитать записи. Попробуйте открыть их снова."
     else -> "Не удалось сохранить изменения. Попробуйте ещё раз."
 }

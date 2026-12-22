@@ -21,24 +21,26 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun BalanceReadout(
-    average: Double, previous: Double?, focusCount: Int? = null, shown: () -> Double = { average }
+    average: Double, previous: Double?, focusName: String? = null,
+    onChooseFocus: (() -> Unit)? = null, shown: () -> Double = { average }
 ) {
+    val showFocus = focusName != null || onChooseFocus != null
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stack = maxWidth < 255.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
         if (stack) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AverageReading(average, previous, shown)
-                if (focusCount != null) {
+                if (showFocus) {
                     HorizontalDivider(color = Rule)
-                    FocusReading(focusCount, Modifier.fillMaxWidth())
+                    FocusReading(focusName, onChooseFocus, Modifier.fillMaxWidth())
                 }
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) { AverageReading(average, previous, shown) }
-                if (focusCount != null) {
+                if (showFocus) {
                     Box(Modifier.width(1.dp).height(52.dp).background(Rule))
-                    FocusReading(focusCount, Modifier.weight(.72f))
+                    FocusReading(focusName, onChooseFocus, Modifier.weight(.72f))
                 }
             }
         }
@@ -64,20 +66,17 @@ private fun AverageReading(average: Double, previous: Double?, shown: () -> Doub
 }
 
 @Composable
-private fun FocusReading(count: Int, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (count > 0) {
-            Text(count.toString(), color = Ink, style = MaterialTheme.typography.headlineMedium)
-            Text(
-                when (count) {
-                    1 -> "сфера в фокусе"
-                    in 2..4 -> "сферы в фокусе"
-                    else -> "сфер в фокусе"
-                },
-                color = Muted, style = MaterialTheme.typography.bodyMedium
-            )
-        } else {
-            Text("Баллы равны", color = Muted, style = MaterialTheme.typography.bodyLarge)
+private fun FocusReading(name: String?, choose: (() -> Unit)?, modifier: Modifier) {
+    Column(
+        modifier.heightIn(min = 52.dp)
+            .then(if (choose != null) Modifier.clickable(role = Role.Button, onClick = choose) else Modifier),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("Мой фокус", color = Muted, style = MaterialTheme.typography.bodyMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(name ?: "Выбрать", Modifier.weight(1f),
+                color = Accent, style = MaterialTheme.typography.titleMedium)
+            if (choose != null) GlyphIcon(Glyph.Next, Accent, Modifier.size(16.dp))
         }
     }
 }

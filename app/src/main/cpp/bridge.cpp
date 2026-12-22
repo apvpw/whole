@@ -11,7 +11,7 @@
 namespace contour {
 namespace {
 
-enum class Action { Read, AddEntry, Compare, Trend, SaveGoal, ToggleGoal, RemoveGoal, Summarize };
+enum class Action { Read, AddEntry, Compare, Trend, SaveGoal, ToggleGoal, RemoveGoal, Summarize, SetFocus };
 
 std::mutex storageMutex;
 
@@ -49,6 +49,14 @@ void jsonSummary(std::ostream& out, const Scores& scores) {
     jsonArray(out, result.low, jsonInt);
     out << ",\"high\":";
     jsonArray(out, result.high, jsonInt);
+    const auto plan = guidance(scores);
+    out << ",\"guidance\":{\"tips\":";
+    jsonArray(out, plan.tips, jsonText);
+    out << ",\"suggested\":";
+    jsonArray(out, plan.suggested, jsonInt);
+    out << ",\"general\":";
+    jsonText(out, plan.general);
+    out << '}';
 }
 
 void jsonComparison(std::ostream& out, const Scores& current, const Scores& previous) {
@@ -70,6 +78,7 @@ void jsonEntry(std::ostream& out, const Entry& entry, const Entry* previous) {
     out << ',';
     jsonSummary(out, entry.scores);
     jsonPrevious(out, entry.scores, previous);
+    out << ",\"focus\":" << entry.focus;
     out << ",\"note\":";
     jsonText(out, entry.note);
     out << '}';
@@ -83,8 +92,6 @@ std::string snapshot(const Data& data) {
         jsonText(stream, area.name);
         stream << ",\"short\":";
         jsonText(stream, area.shortName);
-        stream << ",\"advice\":";
-        jsonText(stream, area.advice);
         stream << '}';
     });
     out << ",\"entries\":[";
@@ -173,12 +180,17 @@ std::string run(int directory, Action action, int a, int b, const Scores& scores
         }
         case Action::AddEntry: {
             if (!validScores(scores)) return error("scores");
+            if (!validFocus(a)) return error("area");
             if (textLength(text) > noteLimit) return error("note");
             if (data.entries.size() >= recordLimit) return error("limit");
             const auto time = std::chrono::system_clock::now().time_since_epoch();
-            addEntry(data, scores, trim(text), std::chrono::duration_cast<std::chrono::milliseconds>(time).count());
+            addEntry(data, scores, trim(text), std::chrono::duration_cast<std::chrono::milliseconds>(time).count(), a);
             break;
         }
+        case Action::SetFocus:
+            if (!validFocus(b)) return error("area");
+            if (!setFocus(data, a, b)) return error("entry");
+            break;
         case Action::SaveGoal: {
             auto title = trim(text);
             if (title.empty() || textLength(title) > titleLimit) return error("title");

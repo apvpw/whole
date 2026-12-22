@@ -1,6 +1,8 @@
 package com.apvpw.contour
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -12,10 +14,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun Overview(data: Snapshot, start: () -> Unit, newGoal: ((Int) -> Unit)? = null, openHistory: () -> Unit) {
+internal fun Overview(
+    data: Snapshot, start: () -> Unit, newGoal: ((Int) -> Unit)? = null,
+    setFocus: (Int, Int) -> Unit, focusBusy: Boolean, error: String?, openHistory: () -> Unit
+) {
     val latest = data.entries.firstOrNull()
     var selected by rememberSaveable { mutableIntStateOf(-1) }
     var showNote by rememberSaveable { mutableStateOf(false) }
+    var focusPicker by rememberSaveable { mutableStateOf(false) }
+    var showRecommendations by rememberSaveable { mutableStateOf(false) }
+
     Column(Modifier.fillMaxSize()) {
         Page(Modifier.weight(1f), spacing = 10.dp) {
             item {
@@ -32,7 +40,7 @@ internal fun Overview(data: Snapshot, start: () -> Unit, newGoal: ((Int) -> Unit
                 BalanceWheel(
                     labels = data.areas.map { it.short },
                     scores = latest?.scores,
-                    focus = latest?.low.orEmpty(),
+                    focus = listOfNotNull(latest?.focus?.takeIf { it >= 0 }),
                     description = if (latest == null) "Колесо пока без оценок" else "Колесо по восьми сферам",
                     onAxis = if (latest == null) null else { index -> selected = index }
                 )
@@ -40,19 +48,24 @@ internal fun Overview(data: Snapshot, start: () -> Unit, newGoal: ((Int) -> Unit
             if (latest != null) {
                 item {
                     Sheet(padding = 12.dp) {
-                        BalanceReadout(latest.average, latest.previous?.average, latest.low.size)
+                        BalanceReadout(latest.average, latest.previous?.average,
+                            focusName = data.areas.getOrNull(latest.focus)?.short,
+                            onChooseFocus = { if (!focusBusy) focusPicker = true })
+                        InlineError(error)
                     }
+                }
+                if (latest.focus >= 0) {
+                    item { FocusAdvice(data.areas, latest.guidance, latest.focus) }
                 }
                 item {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Сферы жизни", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        if (latest.low.isNotEmpty()) {
-                            TextButton({ selected = latest.low.first() }) { Text("Совет") }
-                        }
+                        TextButton({ showRecommendations = true }) { Text("Советы") }
                     }
                     Column {
                         data.areas.forEachIndexed { index, area ->
-                            SphereRow(index, area, latest.scores[index]) { selected = index }
+                            SphereRow(index, area, latest.scores[index],
+                                status = if (index == latest.focus) "Мой фокус" else null) { selected = index }
                             if (index != data.areas.lastIndex) HorizontalDivider(color = Rule)
                         }
                     }
@@ -90,12 +103,39 @@ internal fun Overview(data: Snapshot, start: () -> Unit, newGoal: ((Int) -> Unit
         SphereDetails(
             data.areas[index], latest.scores[index], latest.previous?.changes?.get(index),
             status = when (index) {
+                latest.focus -> "Мой фокус"
                 in latest.high -> "Самая высокая оценка"
-                in latest.low -> "Сфера в фокусе"
+                in latest.low -> "Самая низкая оценка"
                 else -> null
+            },
+            tip = latest.guidance.tips[index],
+            isFocused = latest.focus == index,
+            chooseFocus = {
+                if (!focusBusy) {
+                    setFocus(latest.id, if (latest.focus == index) -1 else index)
+                    selected = -1
+                }
             },
             onClose = { selected = -1 },
             newGoal = newGoal?.let { action -> { selected = -1; action(index) } }
+        )
+    }
+
+    if (latest != null && focusPicker) {
+        FocusDialog(data.areas, latest.scores, latest.focus, close = { focusPicker = false }) {
+            setFocus(latest.id, it)
+            focusPicker = false
+        }
+    }
+
+    if (latest != null && showRecommendations) {
+        AlertDialog(
+            onDismissRequest = { showRecommendations = false },
+            title = { Text("Советы") },
+            text = {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { Recommendations(data.areas, latest.guidance) }
+            },
+            confirmButton = { TextButton({ showRecommendations = false }) { Text("Закрыть") } }
         )
     }
 
@@ -107,13 +147,14 @@ internal fun Overview(data: Snapshot, start: () -> Unit, newGoal: ((Int) -> Unit
 
 @Composable
 private fun SphereDetails(
-    area: Area, value: Int, change: Int?, status: String?, onClose: () -> Unit, newGoal: (() -> Unit)?
+    area: Area, value: Int, change: Int?, status: String?, tip: String, isFocused: Boolean,
+    chooseFocus: () -> Unit, onClose: () -> Unit, newGoal: (() -> Unit)?
 ) {
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(area.name) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("$value из 10", color = Accent, style = MaterialTheme.typography.headlineMedium)
                     if (change != null) Text("${delta(change.toDouble(), false)} к прошлой",
@@ -121,7 +162,12 @@ private fun SphereDetails(
                         style = MaterialTheme.typography.bodyMedium)
                 }
                 if (status != null) Text(status, style = MaterialTheme.typography.labelLarge, color = Muted)
-                Text(area.advice, style = MaterialTheme.typography.bodyLarge)
+                Text(tip, style = MaterialTheme.typography.bodyLarge)
+                TextButton(chooseFocus, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    GlyphIcon(Glyph.Goal)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (isFocused) "Убрать фокус" else "Выбрать фокус")
+                }
             }
         },
         confirmButton = {
@@ -135,9 +181,10 @@ private fun SphereDetails(
 @Composable
 internal fun WheelPanel(areas: List<Area>, entry: Entry?) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BalanceWheel(areas.map { it.short }, scores = entry?.scores, focus = entry?.low.orEmpty())
+        BalanceWheel(areas.map { it.short }, scores = entry?.scores,
+            focus = listOfNotNull(entry?.focus?.takeIf { it >= 0 }))
         if (entry != null) Sheet {
-            BalanceReadout(entry.average, entry.previous?.average, entry.low.size)
+            BalanceReadout(entry.average, entry.previous?.average, areas.getOrNull(entry.focus)?.short)
         }
     }
 }
@@ -147,36 +194,13 @@ internal fun AreaResults(areas: List<Area>, entry: Entry) {
     Column {
         areas.forEachIndexed { index, area ->
             SphereRow(index, area, entry.scores[index], status = when (index) {
+                entry.focus -> "Мой фокус"
                 in entry.high -> "Самая высокая оценка"
-                in entry.low -> "Сфера в фокусе"
+                in entry.low -> "Самая низкая оценка"
                 else -> null
             })
             if (index != areas.lastIndex) HorizontalDivider(color = Rule)
         }
-    }
-}
-
-@Composable
-internal fun Advice(areas: List<Area>, entry: Entry, newGoal: ((Int) -> Unit)?) {
-    if (entry.low.isEmpty()) {
-        Sheet {
-            Text("Все сферы получили одинаковую оценку. Выберите сферу, которой хочется уделить больше времени.",
-                style = MaterialTheme.typography.bodyLarge, color = Muted)
-        }
-    }
-    entry.low.forEach { index ->
-        Sheet {
-            Text(areas[index].name, style = MaterialTheme.typography.titleMedium, color = FocusTone)
-            Text(areas[index].advice, style = MaterialTheme.typography.bodyLarge)
-            if (newGoal != null) {
-                TextButton({ newGoal(index) }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                    GlyphIcon(Glyph.Plus)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Поставить цель")
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
     }
 }
 

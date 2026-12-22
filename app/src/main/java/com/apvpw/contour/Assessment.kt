@@ -1,5 +1,6 @@
 package com.apvpw.contour
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -22,34 +23,59 @@ internal fun Assessment(
     var scores by rememberSaveable { mutableStateOf(IntArray(areas.size)) }
     var note by rememberSaveable { mutableStateOf("") }
     var active by rememberSaveable { mutableIntStateOf(0) }
-    if (active == -1) {
-        AssessmentResult(areas, scores, note, model, changeNote = {
-            note = it
-            model.clearError()
-        }, edit = { active = it }, save = {
-            model.addEntry(scores, note, saved)
-        })
-        return
-    }
-
-    Page {
-        item { AssessmentHeader("Новая оценка", back) }
-        item { AssessmentWheel(areas, scores, active) { active = it } }
-        item {
-            val index = active
-            ScorePicker(areas[index], index, scores[index],
-                previous = { active-- },
-                choose = { value ->
-                    val updated = scores.copyOf().also { it[index] = value }
-                    scores = updated
-                    model.clearError()
-                    // Если пользователь вернулся назад, продолжаем с ближайшей незаполненной сферы.
-                    active = (index + 1 until updated.size).firstOrNull { updated[it] == 0 }
-                        ?: updated.indexOfFirst { it == 0 }
-                }
-            )
+    var focus by rememberSaveable { mutableIntStateOf(-1) }
+    var confirmExit by rememberSaveable { mutableStateOf(false) }
+    val requestExit = {
+        if (!model.busy) {
+            if (scores.any { it > 0 } || note.isNotEmpty()) confirmExit = true
+            else back()
         }
     }
+    BackHandler(onBack = requestExit)
+
+    if (active == -1) {
+        AssessmentResult(areas, scores, note, focus, model, changeNote = {
+            note = it
+            model.clearError()
+        }, chooseFocus = { focus = it }, edit = { active = it }, back = requestExit, save = {
+            model.addEntry(scores, note, focus, saved)
+        })
+    } else {
+        Page {
+            item { AssessmentHeader("Новая оценка", requestExit) }
+            item { AssessmentWheel(areas, scores, active) { active = it } }
+            item {
+                val index = active
+                ScorePicker(areas[index], index, scores[index],
+                    previous = { active-- },
+                    choose = { value ->
+                        val updated = scores.copyOf().also { it[index] = value }
+                        scores = updated
+                        model.clearError()
+                        // Если пользователь вернулся назад, продолжаем с ближайшей незаполненной сферы.
+                        active = (index + 1 until updated.size).firstOrNull { updated[it] == 0 }
+                            ?: updated.indexOfFirst { it == 0 }
+                    }
+                )
+            }
+        }
+    }
+
+    if (confirmExit) {
+        AlertDialog(
+            onDismissRequest = { confirmExit = false },
+            title = { Text("Выйти из оценки?") },
+            text = { Text("Введённые баллы и заметка не сохранятся.") },
+            confirmButton = {
+                TextButton({
+                    confirmExit = false
+                    back()
+                }) { Text("Выйти без сохранения", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton({ confirmExit = false }) { Text("Продолжить") } }
+        )
+    }
+
 }
 
 @Composable
