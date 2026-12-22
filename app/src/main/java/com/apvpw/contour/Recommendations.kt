@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 internal fun FocusDialog(
     areas: List<Area>, scores: List<Int>, selected: Int, close: () -> Unit, choose: (Int) -> Unit
 ) {
-    OptionsDialog("Выберите фокус", close) {
+    OptionsDialog("Выберите фокус", close, maxHeight = 480.dp) {
         areas.forEachIndexed { index, area ->
             item {
                 Row(

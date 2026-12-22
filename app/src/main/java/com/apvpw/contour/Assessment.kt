@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -164,11 +165,12 @@ private fun ScorePicker(area: Area, index: Int, score: Int, previous: () -> Unit
 
 @Composable
 internal fun OptionsDialog(
-    title: String, onDismiss: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
+    title: String, onDismiss: () -> Unit, maxHeight: Dp = 360.dp,
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss, title = { Text(title) },
-        text = { androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 360.dp), content = content) },
+        text = { androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = maxHeight), content = content) },
         confirmButton = { TextButton(onDismiss) { Text("Закрыть") } }
     )
 }
