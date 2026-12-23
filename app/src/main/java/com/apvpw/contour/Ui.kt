@@ -98,7 +98,7 @@ internal fun GlyphIcon(glyph: Glyph, color: Color = Accent, modifier: Modifier =
 @Composable
 internal fun Page(modifier: Modifier = Modifier, spacing: Dp = 16.dp, content: LazyListScope.() -> Unit) {
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val gutter = if (maxWidth < 360.dp) 16.dp else 20.dp
+        val gutter = if (this.maxWidth < 360.dp) 16.dp else 20.dp
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize(),
             contentPadding = PaddingValues(start = gutter, end = gutter, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(spacing), content = content)

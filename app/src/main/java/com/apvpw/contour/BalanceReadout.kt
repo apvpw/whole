@@ -26,7 +26,7 @@ internal fun BalanceReadout(
 ) {
     val showFocus = focusName != null || onChooseFocus != null
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val stack = maxWidth < 255.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+        val stack = this.maxWidth < 255.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
         if (stack) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AverageReading(average, previous, shown)
@@ -91,7 +91,7 @@ private fun AverageNumber(shown: () -> Double) {
 internal fun ScoreGrid(areas: List<Area>, scores: List<Int>, onArea: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-        val columns = if (maxWidth < 280.dp || scale > 1.27f) 1 else 2
+        val columns = if (this.maxWidth < 280.dp || scale > 1.27f) 1 else 2
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             areas.indices.chunked(columns).forEach { group ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

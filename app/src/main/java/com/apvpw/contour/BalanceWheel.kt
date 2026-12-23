@@ -48,10 +48,11 @@ internal fun BalanceWheel(
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         BoxWithConstraints(Modifier.widthIn(max = 404.dp).fillMaxWidth()) {
-            val namesFit = showLabels && maxWidth >= 278.dp && LocalDensity.current.fontScale <= 1.3f
-            val diameter = if (namesFit) (maxWidth - 114.dp).coerceIn(164.dp, 280.dp)
-                else (maxWidth - 16.dp).coerceIn(130.dp, 252.dp)
-            val labelWidth = if (namesFit) ((maxWidth - diameter) / 2 + 5.dp).coerceAtLeast(58.dp) else 0.dp
+            val availableWidth = this.maxWidth
+            val namesFit = showLabels && availableWidth >= 278.dp && LocalDensity.current.fontScale <= 1.3f
+            val diameter = if (namesFit) (availableWidth - 114.dp).coerceIn(164.dp, 280.dp)
+                else (availableWidth - 16.dp).coerceIn(130.dp, 252.dp)
+            val labelWidth = if (namesFit) ((availableWidth - diameter) / 2 + 5.dp).coerceAtLeast(58.dp) else 0.dp
             val offset = diameter * .15f
             Box(Modifier.fillMaxWidth().height(diameter + if (namesFit) 78.dp else 12.dp)) {
                 Canvas(
